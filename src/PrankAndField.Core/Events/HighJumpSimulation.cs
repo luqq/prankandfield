@@ -4,31 +4,30 @@ public enum HighJumpState
 {
     Ready,      // on the mark: one press of a RUN button starts the run-up
     Approach,   // automatic run-up at a fixed speed
-    Rising,     // button held at the take-off spot: the angle counts up from 30
-    Airborne,   // flopping over (or into) the bar
+    Airborne,   // off the ground: JUMP lowers the angle, RUN adds height
     Landed,     // on the mat with the bar still up
     Missed,     // bar down, fell short or ran into the uprights
 }
 
 /// <summary>
-/// High jump. One press of a RUN button and the athlete runs up by himself at a fixed speed, as in the
-/// 1983 arcade; the player presses JUMP inside the zone painted before the bar and holds it to set the
-/// angle. The lift comes from that fixed speed, the angle (about 75 degrees is best) and how close to the
-/// white line he took off. Inside the zone the apex is always over the bar, so the timing decides *how
-/// much* height is lost, never where the arc ends. The bar rises <see cref="Rules.HighJumpBarStep"/>
-/// after every valid jump and stays after a miss.
+/// High jump, played like the 1983 arcade: "PUSH RUN AND RELEASE. HIT JUMP AT PROPER POSITION. CHANGE ANGLE OF
+/// JUMP BY USING JUMP BUTTON AS OFTEN AS YOU LIKE". One RUN press and the athlete runs up by himself at a fixed
+/// speed. JUMP takes him off straight up: the angle meter starts at 90 and counts down for as long as the button
+/// is held, during the whole flight, and the lower it is the more of the jump goes forwards instead of upwards.
+/// Tapping the RUN buttons in the air raises the speed, and with it the height. So the nearer the bar he takes
+/// off, the less angle he has to spend and the higher he goes; too near and he comes down on the bar. The bar
+/// rises <see cref="Rules.HighJumpBarStep"/> after every valid jump and stays after a miss.
 /// </summary>
 public sealed class HighJumpSimulation : FieldEventSimulation
 {
     private readonly double[] _bar = new double[2];
     private readonly int[] _misses = new int[2];
     private double _takeoffX;
-    private double _runSpeed;
-    private double _rise;
-    private double _travel;
-    private double _flightTime;
-    private double _flightDuration;
+    private double _airTime;
+    private double _peak;
+    private double _turn;
     private bool _crossedBar;
+    private bool _flew;
 
     public HighJumpSimulation(int round, IReadOnlyList<Athlete> athletes, Rng rng)
         : base(EventKind.HighJump, round, athletes, rng)
@@ -52,27 +51,28 @@ public sealed class HighJumpSimulation : FieldEventSimulation
     /// <summary>0 while the bar is up, growing to 1 as it tumbles onto the mat.</summary>
     public double BarFallAnim { get; private set; }
 
-    /// <summary>Where the jumper planted his foot (metres from the bar plane); valid from <see cref="HighJumpState.Rising"/> on.</summary>
+    /// <summary>Where the jumper left the ground (metres from the bar plane); valid once airborne.</summary>
     public double TakeoffX => _takeoffX;
 
-    /// <summary>Where the arc ends; valid once airborne.</summary>
-    public double LandingX => _takeoffX + _travel;
+    /// <summary>
+    /// How far the body has turned over, 0..1: upright at take-off, lying level at the top of the jump (0.5),
+    /// shoulders first onto the mat at 1. Stays at 1 after the landing.
+    /// </summary>
+    public double FlightProgress => _flew ? Math.Clamp(_turn / 2, 0, 1) : 0;
 
-    /// <summary>Fraction of the flight done (0..1) while airborne, 1 afterwards.</summary>
-    public double FlightProgress => State == HighJumpState.Airborne && _flightDuration > 0 ? Math.Min(1, _flightTime / _flightDuration) : (State is HighJumpState.Landed or HighJumpState.Missed ? 1 : 0);
+    /// <summary>Highest point the body centre has reached in the current jump.</summary>
+    public double PeakHeight => Rules.HighJumpHipHeight + _peak;
 
-    /// <summary>Highest point the body centre reaches in the current jump.</summary>
-    public double PeakHeight => Rules.HighJumpHipHeight + _rise;
+    /// <summary>
+    /// The highest bar this jump would have cleared: where the lowest part of the body passed the bar plane.
+    /// Zero until he gets there (and for a jump that never does).
+    /// </summary>
+    public double ClearanceHeight { get; private set; }
 
-    /// <summary>True when the jump ends on the mat (past the bar plane) rather than short of it.</summary>
-    public bool OnMat => State switch
-    {
-        HighJumpState.Airborne or HighJumpState.Landed => LandingX > 0,
-        HighJumpState.Missed => LandingX > 0 && _travel > 0 && CurrentAthlete.X > 0,
-        _ => false,
-    };
+    /// <summary>True when the jumper is over or on the mat (past the bar plane) rather than short of it.</summary>
+    public bool OnMat => _flew && CurrentAthlete.X > 0;
 
-    public override double? FlightHeight => State == HighJumpState.Airborne ? Math.Clamp(CurrentAthlete.Y / Math.Max(1.0, _rise), 0, 1) : null;
+    public override double? FlightHeight => State == HighJumpState.Airborne ? Math.Clamp(CurrentAthlete.Y / 1.5, 0, 1) : null;
 
     protected override void BeginAttempt(Athlete a)
     {
@@ -82,10 +82,11 @@ public sealed class HighJumpSimulation : FieldEventSimulation
         BarFallen = false;
         BarFallAnim = 0;
         _crossedBar = false;
-        _travel = 0;
-        _rise = 0;
-        _flightTime = 0;
-        _flightDuration = 0;
+        ClearanceHeight = 0;
+        _flew = false;
+        _airTime = 0;
+        _peak = 0;
+        _turn = 0;
         _takeoffX = Rules.HighJumpApproachStart;
         a.Pose = Pose.Idle;
     }
@@ -108,20 +109,15 @@ public sealed class HighJumpSimulation : FieldEventSimulation
                 // tick's stride), so the take-off spot is the one the player saw.
                 if (e.ActionPressed && a.Runner.SpeedCm > 0)
                 {
-                    Plant(a);
+                    TakeOff(a);
                     break;
                 }
                 AutoRunStep(a, dt, Rules.HighJumpRunSpeed);
                 if (a.X > Rules.HighJumpCrashX) Crash(a); // ran into the uprights
                 break;
 
-            case HighJumpState.Rising:
-                Angle = Math.Min(90, Angle + Rules.HighJumpAngleRate * dt);
-                if (!e.ActionHeld || Angle >= 90) Launch(a);
-                break;
-
             case HighJumpState.Airborne:
-                Fly(a, dt);
+                Fly(a, dt, e);
                 break;
 
             case HighJumpState.Landed:
@@ -138,60 +134,76 @@ public sealed class HighJumpSimulation : FieldEventSimulation
         if (BarFallen) BarFallAnim = Math.Min(1, BarFallAnim + dt * 2);
     }
 
-    /// <summary>JUMP pressed: the foot is planted here and the angle starts counting while the button is held.</summary>
-    private void Plant(Athlete a)
+    /// <summary>JUMP pressed: he leaves the ground here, straight up, with the meter at 90.</summary>
+    private void TakeOff(Athlete a)
     {
-        State = HighJumpState.Rising;
+        State = HighJumpState.Airborne;
         ShowAngle = true;
         Angle = Rules.HighJumpAngleStart;
         _takeoffX = a.X;
-        _runSpeed = a.Runner.SpeedMetersPerSecond;
-        a.Runner.Locked = true; // (already locked by the automatic run-up) the SPEED bar keeps the take-off speed
+        _airTime = 0;
+        _peak = 0;
+        _turn = 0;
+        _crossedBar = false;
+        _flew = true;
+        // The runner stays locked: from here the SPEED bar is the power of the jump, which only the RUN
+        // presses in the air can raise.
+        a.Runner.Locked = true;
+        a.Runner.SpeedCm = Rules.HighJumpRunSpeed;
         a.Pose = Pose.Jump;
+        a.AnimPhase = 0;
         Cue(AudioCue.SfxJump);
     }
 
-    /// <summary>Button released (or the meter maxed out): the jump itself.</summary>
-    private void Launch(Athlete a)
+    private void Fly(Athlete a, double dt, ButtonEdges e)
     {
-        State = HighJumpState.Airborne;
-        _rise = Rules.HighJumpRise(_runSpeed, Angle, _takeoffX);
-        // Inside the zone the apex sits over the bar. Before it the arc keeps the length of a jump from the
-        // far edge, so an early jumper comes down onto the bar or lands short of it; past the zone the arc
-        // keeps a minimum length, so a late jumper is still rising when he meets the bar.
-        _travel = Math.Max(0.8, -2 * Math.Max(_takeoffX, Rules.HighJumpZoneFar));
-        double vy = Math.Sqrt(2 * Ballistics.G * _rise);
-        _flightDuration = Math.Max(Rules.HighJumpMinFlight, 2 * vy / Ballistics.G);
-        _flightTime = 0;
-        _crossedBar = false;
-        a.AnimPhase = 0;
-    }
+        // RUN presses in the air add speed (height) until the bar is behind him; JUMP held lowers the angle.
+        if (!_crossedBar)
+        {
+            int presses = (e.Run1Pressed ? 1 : 0) + (e.Run2Pressed ? 1 : 0);
+            if (presses > 0)
+                a.Runner.SpeedCm = Math.Min(Rules.HighJumpMaxSpeed, a.Runner.SpeedCm + presses * Rules.HighJumpAirBoost);
+        }
+        if (e.ActionHeld) Angle = Math.Max(Rules.HighJumpAngleMin, Angle - Rules.HighJumpAngleRate * dt);
 
-    private void Fly(Athlete a, double dt)
-    {
-        _flightTime += dt;
-        double p = Math.Min(1, _flightTime / _flightDuration);
-        a.X = _takeoffX + _travel * p;
-        a.Y = Math.Max(0, 4 * _rise * p * (1 - p));
-        a.AnimPhase = p; // the flop pose arches first and kicks the legs up later
-        a.Pose = p < 0.1 ? Pose.Jump : Pose.Flop;
-        a.Rotation = p < 0.1 ? 0 : (p < 0.5 ? 90 * (p - 0.1) / 0.4 : 90 + 70 * (p - 0.5) / 0.5);
+        _airTime += dt;
+        double drive = Rules.HighJumpDrive(a.Runner.SpeedCm);
+        double rad = Angle * Math.PI / 180.0;
+        double vy = drive * Math.Sin(rad) - Ballistics.G * _airTime;
+        double vx = Rules.HighJumpForward * drive * Math.Cos(rad);
+        double x0 = a.X, y0 = a.Y;
+        a.X = Math.Min(Rules.HighJumpMatEnd, x0 + vx * dt);
+        a.Y = Math.Max(0, y0 + vy * dt);
+        _peak = Math.Max(_peak, a.Y);
 
-        if (!_crossedBar && a.X >= 0)
+        // The body turns over with the climb: upright off the ground, level at the top, shoulders down after.
+        _turn = Math.Clamp(Math.Max(_turn, 1 - vy / drive), 0, 2);
+        a.AnimPhase = _turn / 2;
+        a.Pose = _turn < 0.2 ? Pose.Jump : Pose.Flop;
+        a.Rotation = _turn < 0.2 ? 0 : (_turn < 1 ? 90 * (_turn - 0.2) / 0.8 : 90 + 70 * (_turn - 1));
+
+        if (!_crossedBar && x0 < 0 && a.X >= 0)
         {
             _crossedBar = true;
-            double pc = Math.Clamp(-_takeoffX / _travel, 0, 1);
-            double bodyCentre = Rules.HighJumpHipHeight + 4 * _rise * pc * (1 - pc);
+            double f = a.X > x0 ? -x0 / (a.X - x0) : 1;
+            double bodyCentre = Rules.HighJumpHipHeight + y0 + (a.Y - y0) * f;
+            ClearanceHeight = bodyCentre - Rules.HighJumpBodySag;
             if (!Rules.HighJumpClears(bodyCentre, BarHeight)) KnockBar();
         }
         AdvanceBarFall(dt);
 
-        if (p >= 1)
+        if (a.Y <= 0 && vy < 0)
         {
             a.Y = 0;
             a.Rotation = 0;
-            if (BarFallen) Miss(a);
-            else if (!_crossedBar) Miss(a); // came down short of the bar
+            _turn = 2;
+            if (!_crossedBar)
+            {
+                // came down short of the bar; close enough and he falls onto it
+                if (a.X > Rules.HighJumpFallOnBarX) KnockBar();
+                Miss(a);
+            }
+            else if (BarFallen) Miss(a);
             else Clear(a);
         }
     }
@@ -254,12 +266,12 @@ public sealed class HighJumpSimulation : FieldEventSimulation
         foreach (var b in _bar) h.Add(b);
         foreach (var m in _misses) h.Add(m);
         h.Add(_takeoffX);
-        h.Add(_runSpeed);
-        h.Add(_rise);
-        h.Add(_travel);
-        h.Add(_flightTime);
-        h.Add(_flightDuration);
+        h.Add(_airTime);
+        h.Add(_peak);
+        h.Add(_turn);
         h.Add(_crossedBar);
+        h.Add(_flew);
+        h.Add(ClearanceHeight);
         h.Add(BarFallen);
         h.Add(BarFallAnim);
         h.Add(Angle);

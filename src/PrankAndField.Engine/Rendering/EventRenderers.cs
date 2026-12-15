@@ -187,19 +187,20 @@ public static class EventRenderers
         Stadium.DrawHammerField(dl, camera);
         dl.PushClip(0, Layout.FieldTop, Screen.Width, Layout.FieldBottom - Layout.FieldTop);
         double ax = Layout.ToScreenX(0, camera);
+        double fxGround = ground;
 
-        if (hm.State is HammerState.Ready or HammerState.Spinning or HammerState.Fouled)
+        if (hm.State is HammerState.Ready or HammerState.Spinning or HammerState.Aiming or HammerState.Fouled)
         {
-            // The release gate: the ball glows red while it passes over this arc in front of the circle.
+            // The release gate: the ball glows red while it passes over this arc, the mouth of the sector.
             if (hm.State != HammerState.Fouled) DrawReleaseGate(dl, ax, ground, time);
 
             // The ball rests on the ground before the spin, rises to hand height over the first half turn and
             // drops where it was when the attempt is fouled.
-            double lift = hm.State == HammerState.Spinning ? Math.Clamp((hm.HammerHeading - HammerSimulation.StartHeading) / 180.0, 0, 1) : 0;
+            double lift = hm.State is HammerState.Spinning or HammerState.Aiming ? Math.Clamp((hm.HammerHeading - HammerSimulation.StartHeading) / 180.0, 0, 1) : 0;
             double ballHeight = 1 + (SpinnerSprite.OrbitHeight(hm.HammerHeading) - 1) * lift;
             var ball = SpinnerSprite.BallAt(ax, ground, hm.HammerHeading, ballHeight);
             bool behind = Math.Sin(hm.HammerHeading * Math.PI / 180.0) < 0;
-            var ballColor = hm.State == HammerState.Spinning && hm.InReleaseArc ? Palette.HammerHot : Palette.Hammer;
+            var ballColor = hm.State is HammerState.Spinning or HammerState.Aiming && hm.InReleaseArc ? Palette.HammerHot : Palette.Hammer;
 
             if (hm.State == HammerState.Fouled)
             {
@@ -220,30 +221,51 @@ public static class EventRenderers
         else
         {
             AthleteSprite.Draw(dl, ax, ground, a, time);
+            // The hammer leaves in the direction the press caught it: it drifts across the sector as it flies
+            // (its flat shadow shows where), and past either line it lands out.
             double hx = Layout.ToScreenX(hm.HammerX, camera);
-            double hy = ground - hm.HammerY * Layout.PxPerMeterY * Layout.FlightSquash;
+            double side = Math.Clamp(hm.ThrowHeading / Rules.HammerSectorArc, -1.7, 1.7);
+            double gy = ground + HammerDrift(side, hx - ax);
+            fxGround = hm.State == HammerState.Landed ? gy : ground;
+            double hy = gy - hm.HammerY * Layout.PxPerMeterY * Layout.FlightSquash;
+            if (hm.HammerY > 0) dl.FillEllipse(hx, gy, 2.6, 1, Palette.Grass.Darker(0.7));
+            // the wire trails behind the ball, swinging round as it tumbles
+            var wire = Vec2.FromAngle(200 + 40 * Math.Sin(hm.HammerX * 0.9)) * 5;
+            dl.Line(hx, hy, hx + wire.X, hy + wire.Y, 0.8, Palette.Wire);
             dl.FillCircle(hx, hy, 2.6, Palette.Hammer);
-            dl.Line(hx, hy, hx - 4, hy - 3, 0.8, Palette.Wire);
         }
-        fx.Draw(dl, 0, camera, ground);
+        fx.Draw(dl, 0, camera, fxGround);
         foreach (var c in hm.Critters) Stadium.DrawCritter(dl, c, Layout.ToScreenX(c.X, camera), ground);
         dl.PopClip();
         Stadium.DrawStands(dl, camera * Layout.PxPerMeterX, time);
         Stadium.DrawWall(dl, loc, loc[hm.Kind.Key()], game.Round, camera * Layout.PxPerMeterX, time);
         Hud.DrawSpeedBar(dl, game, hm.SpeedReadout(a.PlayerIndex), $"{loc["hud.spins"]} {hm.SpinsCompleted}");
-        if (hm.State == HammerState.Flight)
+        if (hm.ShowAngle && hm.State is HammerState.Aiming or HammerState.Flight)
+            Hud.DrawAngleBox(dl, ax, Layout.FieldBottom - 15, hm.State == HammerState.Aiming ? hm.Angle : hm.ReleaseAngle);
+        if (hm.State == HammerState.Flight && !hm.OutOfSector)
             Hud.ShadowText(dl, Screen.Width - 6, Layout.FieldTop + 4, Stadium.FormatMeters(hm.Distance), Palette.White, 1, TextAlign.Right);
         DrawFieldBanner(dl, game, hm);
     }
 
-    /// <summary>Red arc on the ground in front of the circle, under the stretch of the orbit where a release is full distance; it blinks between two reds.</summary>
+    /// <summary>Screen slope of the sector lines of <see cref="Stadium.DrawHammerField"/>: pixels across per pixel downfield.</summary>
+    private const double HammerSectorSlope = 0.165;
+
+    /// <summary>
+    /// Pixels across the field for a hammer <paramref name="downfieldPx"/> from the circle: it follows the sector
+    /// lines near the circle and levels off, so a fair throw stays in the middle band of the strip and a foul
+    /// one runs along its edge.
+    /// </summary>
+    private static double HammerDrift(double side, double downfieldPx) =>
+        Math.Clamp(side * Math.Min(HammerSectorSlope * Math.Max(0, downfieldPx), 22), -40, 36);
+
+    /// <summary>Red arc on the ground in front of the circle, under the stretch of the orbit that points into the sector; it blinks between two reds.</summary>
     private static void DrawReleaseGate(DrawList dl, double ax, double ground, double time)
     {
         const int segments = 10;
         var pts = new Vec2[segments + 1];
         for (int i = 0; i <= segments; i++)
         {
-            double deg = -Rules.HammerReleaseArc + i * 2 * Rules.HammerReleaseArc / segments;
+            double deg = -Rules.HammerSectorArc + i * 2 * Rules.HammerSectorArc / segments;
             pts[i] = SpinnerSprite.BallAt(ax, ground, deg, -0.5);
         }
         dl.Polyline(1.2, Math.Sin(time * 6) > 0 ? Palette.HammerHot : Palette.HammerHot.Darker(0.7), pts);
@@ -297,7 +319,7 @@ public static class EventRenderers
         Stadium.DrawStands(dl, camera * Layout.PxPerMeterX, time);
         Stadium.DrawWall(dl, loc, loc[hj.Kind.Key()], game.Round, camera * Layout.PxPerMeterX, time);
         Hud.DrawSpeedBar(dl, game, a.Runner.SpeedCm, $"{loc["hud.bar"]} {Stadium.FormatMeters(hj.BarHeight)}");
-        if (hj.ShowAngle && hj.State == HighJumpState.Rising) Hud.DrawAngleBox(dl, Math.Clamp(ax, 20, Screen.Width - 20), Layout.FieldBottom - 15, hj.Angle);
+        if (hj.ShowAngle && hj.State == HighJumpState.Airborne) Hud.DrawAngleBox(dl, Math.Clamp(ax, 20, Screen.Width - 20), Layout.FieldBottom - 15, hj.Angle);
         DrawFieldBanner(dl, game, hj);
     }
 

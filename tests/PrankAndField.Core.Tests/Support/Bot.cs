@@ -33,7 +33,14 @@ public sealed class Bot
     public double HighJumpTakeoffX { get; set; } = Rules.HighJumpZoneBest;
 
     /// <summary>High jump: the bot lets go of the button once the meter reaches this angle.</summary>
-    public double HighJumpAngle { get; set; } = 75;
+    public double HighJumpAngle { get; set; } = 20;
+
+    /// <summary>Whether the bot taps RUN in the air (at its usual rhythm) for extra height.</summary>
+    public bool HighJumpAirTaps { get; set; }
+
+    /// <summary>Turns the bot completes before throwing the hammer, and the angle it holds THROW up to.</summary>
+    public int HammerSpins { get; set; } = 6;
+    public double HammerAngle { get; set; } = 45;
 
     /// <summary>Javelin: the bot lets go of the button once the dial reaches this angle (above 70 it waits for the auto-throw).</summary>
     public double JavelinAngle { get; set; } = Rules.JavelinBestAngle;
@@ -144,8 +151,9 @@ public sealed class Bot
                 {
                     _pressedRun = false;
                     // one press when the ball glows red straight ahead of the thrower
-                    if (hm.SpinsCompleted >= 6) action = Math.Abs(HammerSimulation.WrapDeg(hm.HammerHeading)) <= 12;
+                    if (hm.SpinsCompleted >= HammerSpins) action = Math.Abs(HammerSimulation.WrapDeg(hm.HammerHeading)) <= 12;
                 }
+                else if (hm.State == HammerState.Aiming) action = hm.Angle < HammerAngle - 1;
                 break;
             case HighJumpSimulation hj when hj.CurrentAthlete.PlayerIndex == _player && hj.Phase == AttemptPhase.Active:
                 // one RUN press starts the automatic run-up; tapping would add nothing
@@ -158,7 +166,12 @@ public sealed class Bot
                     _pressedRun = false;
                     if (a!.X >= HighJumpTakeoffX) action = true;
                 }
-                else if (hj.State == HighJumpState.Rising) action = hj.Angle < HighJumpAngle;
+                else if (hj.State == HighJumpState.Airborne)
+                {
+                    // hold JUMP until the meter is down to the chosen angle, tapping RUN at the bot's rhythm
+                    action = hj.Angle > HighJumpAngle;
+                    if (HighJumpAirTaps) run = Tap(dt);
+                }
                 break;
             case SkeetSimulation sk when sk.CurrentAthlete.PlayerIndex == _player && sk.Phase == TurnPhase.Active:
                 {

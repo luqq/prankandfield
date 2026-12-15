@@ -413,7 +413,8 @@ public class HammerTests
     private static HammerSimulation New(uint seed = 1) => new(1, [new Athlete(0, false, "AAA")], new Rng(seed));
 
     /// <summary>Starts the spin on the first active tick and presses the action button once when <paramref name="releaseWhen"/> says so.</summary>
-    private static Func<EventSimulation, (InputFrame, InputFrame)> SpinThen(Func<HammerSimulation, bool> releaseWhen)
+    /// <remarks>THROW is then held until the meter reaches <paramref name="angle"/> (45 by default).</remarks>
+    private static Func<EventSimulation, (InputFrame, InputFrame)> SpinThen(Func<HammerSimulation, bool> releaseWhen, double angle = 45)
     {
         bool started = false, released = false;
         return s =>
@@ -422,6 +423,7 @@ public class HammerTests
             if (hm.Phase != AttemptPhase.Active) { started = false; released = false; return (InputFrame.None, InputFrame.None); }
             if (hm.State == HammerState.Ready && !started) { started = true; return (new InputFrame(Run1: true), InputFrame.None); }
             if (hm.State == HammerState.Spinning && !released && releaseWhen(hm)) { released = true; return (new InputFrame(Action: true), InputFrame.None); }
+            if (hm.State == HammerState.Aiming) return (new InputFrame(Action: hm.Angle < angle - 1), InputFrame.None);
             return (InputFrame.None, InputFrame.None);
         };
     }
@@ -461,22 +463,95 @@ public class HammerTests
     }
 
     [Fact]
-    public void ASinglePressReleasesTheHammerAtOnce()
+    public void ThePressSetsTheDirectionAndHoldingRaisesTheAngleUntilTheButtonIsReleased()
     {
         var sim = New();
-        int pressTick = -1, flightTick = -1, tick = 0;
-        var script = SpinThen(hm => hm.SpinsCompleted >= 4 && Off(hm) <= 10);
+        var seen = new List<double>();
+        double headingAtPress = double.NaN;
+        var script = SpinThen(hm => hm.SpinsCompleted >= 6 && Off(hm) <= 10, angle: 45);
         SimulationRunner.RunUntilFinished(sim, s =>
         {
-            tick++;
-            if (((HammerSimulation)s).State == HammerState.Flight && flightTick < 0) flightTick = tick;
-            var inputs = script(s);
-            if (inputs.Item1.Action && pressTick < 0) pressTick = tick;
-            return inputs;
+            var hm = (HammerSimulation)s;
+            if (hm.CurrentTry == 1 && hm.State == HammerState.Aiming)
+            {
+                if (seen.Count == 0) headingAtPress = HammerSimulation.WrapDeg(hm.HammerHeading);
+                Assert.Equal(headingAtPress, HammerSimulation.WrapDeg(hm.HammerHeading)); // he holds the ball where the press caught it
+                Assert.True(hm.ShowAngle);
+                seen.Add(hm.Angle);
+            }
+            return script(s);
         });
-        Assert.True(pressTick > 0, "the script pressed");
-        Assert.Equal(pressTick + 1, flightTick); // in flight right after the press: nothing to hold or release
-        Assert.True(sim.AttemptsFor(0)[0].Mark > 60, $"mark {sim.AttemptsFor(0)[0].Mark}");
+        Assert.True(seen.Count >= 25, $"{seen.Count} ticks of aiming"); // 45 degrees at 90 per second: half a second
+        Assert.Equal(0, seen[0]);
+        for (int i = 1; i < seen.Count; i++) Assert.Equal(Rules.HammerAngleRate * Game.TickSeconds, seen[i] - seen[i - 1], 6);
+        Assert.InRange(sim.ReleaseAngle, 43, 47);
+        Assert.Equal(headingAtPress, sim.ThrowHeading);
+        Assert.True(sim.AttemptsFor(0)[0].Mark >= 73, $"mark {sim.AttemptsFor(0)[0].Mark}");
+    }
+
+    [Fact]
+    public void ABareTapThrowsFlatAndShort()
+    {
+        var sim = New();
+        SimulationRunner.RunUntilFinished(sim, SpinThen(hm => hm.SpinsCompleted >= 6 && Off(hm) <= 10, angle: 0));
+        Assert.True(sim.ReleaseAngle < 5, $"angle {sim.ReleaseAngle}");
+        Assert.True(sim.AttemptsFor(0)[0].Mark < 30, $"mark {sim.AttemptsFor(0)[0].Mark}");
+    }
+
+    [Fact]
+    public void TheMeterStopsAtItsMaximumAndTheHammerGoesByItself()
+    {
+        var sim = New();
+        SimulationRunner.RunUntilFinished(sim, SpinThen(hm => hm.SpinsCompleted >= 6 && Off(hm) <= 10, angle: 999));
+        Assert.Equal(Rules.HammerAngleMax, sim.ReleaseAngle);
+        Assert.All(sim.AttemptsFor(0), t => Assert.True(t.Mark is > 5 and < 60, $"mark {t.Mark}"));
+    }
+
+    [Fact]
+    public void FortyFiveDegreesIsTheBestAngle()
+    {
+        Assert.Equal(1, Rules.HammerAngleFactor(Rules.HammerBestAngle), 9);
+        for (int d = 5; d <= 40; d += 5)
+        {
+            Assert.True(Rules.HammerAngleFactor(45 - d) < Rules.HammerAngleFactor(50 - d), $"below at {d}");
+            Assert.Equal(Rules.HammerAngleFactor(45 - d), Rules.HammerAngleFactor(45 + d), 9);
+        }
+        Assert.True(Rules.HammerAngleFactor(38) > 0.96, "a few degrees off cost little");
+        Assert.True(Rules.HammerAngleFactor(10) < 0.4);
+    }
+
+    [Fact]
+    public void AThrowOutsideTheSectorFliesAndLandsFoul()
+    {
+        var sim = New();
+        bool flew = false, whistle = false;
+        var script = SpinThen(hm => hm.SpinsCompleted >= 6 && Off(hm) > Rules.HammerSectorArc + 5 && hm.InFrontHalf);
+        SimulationRunner.RunUntilFinished(sim, s =>
+        {
+            var hm = (HammerSimulation)s;
+            if (hm.State == HammerState.Flight) { flew = true; Assert.True(hm.OutOfSector); }
+            return script(s);
+        });
+        whistle = SimulationRunner.DrainCues(sim).Contains(AudioCue.SfxWhistle);
+        Assert.True(flew, "the hammer does fly");
+        Assert.True(whistle);
+        Assert.All(sim.AttemptsFor(0), t => Assert.True(t.Foul));
+        Assert.Null(sim.MarkFor(0));
+    }
+
+    [Fact]
+    public void AnywhereInsideTheSectorIsAFairThrowAtFullDistance()
+    {
+        double Throw(Func<HammerSimulation, bool> when)
+        {
+            var sim = New();
+            SimulationRunner.RunUntilFinished(sim, SpinThen(hm => hm.SpinsCompleted >= 6 && when(hm)));
+            return sim.AttemptsFor(0)[0].Mark ?? -1;
+        }
+        double centre = Throw(hm => Off(hm) <= 8);
+        double edge = Throw(hm => HammerSimulation.WrapDeg(hm.HammerHeading) is >= 35 and <= 49);
+        Assert.True(centre >= 73 && edge >= 73, $"{centre} / {edge}");
+        Assert.True(Math.Abs(centre - edge) < 6, $"only the extra fraction of a turn and the luck differ: {centre} / {edge}");
     }
 
     [Fact]
@@ -515,11 +590,9 @@ public class HammerTests
     public void MoreTurnsThrowFarther()
     {
         Assert.True(Rules.HammerDistance(9.5, 1) > Rules.HammerDistance(6.5, 1));
-        Assert.True(Rules.HammerDistance(6.5, 0.97) * Rules.HammerDirectionFactor(30) >= 73, "six turns released a bit off-centre should reach the round-1 standard even with bad luck");
+        Assert.True(Rules.HammerDistance(6.5, 0.97) * Rules.HammerAngleFactor(37) >= 73, "six turns thrown a few degrees off 45 should reach the round-1 standard even with bad luck");
         Assert.True(Rules.HammerDistance(4.5, 1.03) < 73, "four turns are not enough even with good luck");
         Assert.True(Rules.HammerDistance(7.5, 0.97) >= 85, "seven turns straight ahead reach the round-4 standard");
-        Assert.Equal(1, Rules.HammerDirectionFactor(0));
-        Assert.True(Rules.HammerDirectionFactor(90) < Rules.HammerDirectionFactor(45));
     }
 
     [Fact]
@@ -556,20 +629,6 @@ public class HammerTests
     }
 
     [Fact]
-    public void AnOffCentreReleaseInFrontIsLegalButShorter()
-    {
-        double Throw(bool centred)
-        {
-            var sim = New();
-            SimulationRunner.RunUntilFinished(sim, SpinThen(hm => hm.SpinsCompleted >= 6 && (centred ? Off(hm) <= 12 : Off(hm) is >= 60 and <= 88)));
-            return sim.AttemptsFor(0)[0].Mark ?? -1;
-        }
-        double good = Throw(true), sloppy = Throw(false);
-        Assert.True(good > 0 && sloppy > 0, $"both legal: {good} / {sloppy}");
-        Assert.True(good > sloppy, $"centred {good} vs sloppy {sloppy}");
-    }
-
-    [Fact]
     public void TheBallGlowsRedOnlyInTheReleaseArcAndTheReadoutGrows()
     {
         var sim = New();
@@ -581,7 +640,7 @@ public class HammerTests
             var hm = (HammerSimulation)s;
             if (hm.Phase == AttemptPhase.Active && hm.State == HammerState.Spinning)
             {
-                Assert.Equal(Off(hm) <= Rules.HammerReleaseArc, hm.InReleaseArc);
+                Assert.Equal(Off(hm) <= Rules.HammerSectorArc, hm.InReleaseArc);
                 Assert.Equal(Off(hm) <= Rules.HammerFoulArc, hm.InFrontHalf);
                 if (hm.InReleaseArc) sawRed = true; else sawDark = true;
                 Assert.True(hm.SpeedReadout(0) >= lastReadout, "the SPEED bar never drops while spinning");
@@ -606,9 +665,29 @@ public class HighJumpTests
 {
     private static HighJumpSimulation New(uint seed = 1, int round = 1) => new(round, [new Athlete(0, false, "AAA")], new Rng(seed));
 
-    /// <summary>Starts the automatic run-up with one RUN press and presses JUMP once the athlete passes <paramref name="takeoffX"/>, holding to <paramref name="angle"/>.</summary>
-    private static Bot Jumper(double takeoffX = Rules.HighJumpZoneBest, double angle = 75) =>
-        new(0) { HighJumpTakeoffX = takeoffX, HighJumpAngle = angle };
+    /// <summary>
+    /// Starts the automatic run-up with one RUN press, presses JUMP once the athlete passes <paramref name="takeoffX"/>
+    /// and holds it until the meter is down to <paramref name="angle"/> (all the way by default), tapping RUN in
+    /// the air when <paramref name="taps"/> is above zero.
+    /// </summary>
+    private static Bot Jumper(double takeoffX = Rules.HighJumpZoneBest, double angle = Rules.HighJumpAngleMin, double taps = 0) =>
+        new(0, taps > 0 ? taps : 11) { HighJumpTakeoffX = takeoffX, HighJumpAngle = angle, HighJumpAirTaps = taps > 0 };
+
+    /// <summary>Plays the first try and returns the simulation as it stands when that try is over.</summary>
+    private static HighJumpSimulation FirstTry(Bot bot, int round = 1, Action<HighJumpSimulation>? watch = null)
+    {
+        var sim = New(round: round);
+        var e = new ButtonEdges();
+        var none = new ButtonEdges();
+        for (int i = 0; i < 60 * 40 && !(sim.CurrentTry == 1 && sim.Phase == AttemptPhase.Result); i++)
+        {
+            e.Update(bot.NextForSimulation(sim));
+            sim.Tick(Game.TickSeconds, e, none);
+            watch?.Invoke(sim);
+        }
+        Assert.Equal(AttemptPhase.Result, sim.Phase);
+        return sim;
+    }
 
     [Fact]
     public void OneRunPressStartsARunUpAtTheFixedSpeedAndNothingMovesBeforeIt()
@@ -642,7 +721,7 @@ public class HighJumpTests
     }
 
     [Fact]
-    public void TappingTheRunButtonsAddsNothingToTheFixedSpeed()
+    public void TappingTheRunButtonsDuringTheRunUpAddsNothingToTheFixedSpeed()
     {
         double PeakWith(Func<int, InputFrame> runInput)
         {
@@ -662,7 +741,7 @@ public class HighJumpTests
                     bool jump = hj.CurrentAthlete.X >= Rules.HighJumpZoneBest;
                     return (runInput(ticks) with { Action = jump }, InputFrame.None);
                 }
-                if (hj.State == HighJumpState.Rising) return (new InputFrame(Action: hj.Angle < 75), InputFrame.None);
+                if (hj.State == HighJumpState.Airborne) return (new InputFrame(Action: true), InputFrame.None);
                 return (InputFrame.None, InputFrame.None);
             });
             Assert.True(peak > 0);
@@ -699,9 +778,9 @@ public class HighJumpTests
     }
 
     [Theory]
-    [InlineData(-1.8)]
-    [InlineData(-1.15)]
-    [InlineData(-0.5)]
+    [InlineData(-2.0)]
+    [InlineData(-1.4)]
+    [InlineData(-1.0)]
     public void AnywhereInsideTheZoneIsGoodEnoughForTheOpeningHeight(double takeoffX)
     {
         var sim = New();
@@ -711,23 +790,106 @@ public class HighJumpTests
     }
 
     [Fact]
-    public void TheApexSitsOverTheBarWhereverHeTakesOffInsideTheZone()
+    public void TheMeterStartsAtNinetyAndCountsDownOnlyWhileJumpIsHeld()
     {
-        foreach (double takeoffX in new[] { -1.8, -1.2, -0.6 })
+        // "CHANGE ANGLE OF JUMP BY USING JUMP BUTTON AS OFTEN AS YOU LIKE": held for the first ten ticks,
+        // let go for ten, held again to the end.
+        var sim = New();
+        var angles = new List<double>();
+        int air = 0;
+        SimulationRunner.RunUntilFinished(sim, s =>
         {
-            var sim = New();
-            var bot = Jumper(takeoffX: takeoffX);
-            double? landing = null, takeoff = null;
-            SimulationRunner.RunUntilFinished(sim, s =>
+            var hj = (HighJumpSimulation)s;
+            if (hj.CurrentTry > 1 || hj.Phase != AttemptPhase.Active) return (InputFrame.None, InputFrame.None);
+            if (hj.State == HighJumpState.Ready) return (new InputFrame(Run1: true), InputFrame.None);
+            if (hj.State == HighJumpState.Approach) return (new InputFrame(Action: hj.CurrentAthlete.X >= -1.4), InputFrame.None);
+            if (hj.State == HighJumpState.Airborne)
             {
-                var hj = (HighJumpSimulation)s;
-                if (hj.CurrentTry == 1 && hj.State == HighJumpState.Airborne) { landing = hj.LandingX; takeoff = hj.TakeoffX; }
-                return (hj.CurrentTry == 1 ? bot.NextForSimulation(s) : InputFrame.None, InputFrame.None);
-            });
-            Assert.NotNull(landing);
-            Assert.Equal(-takeoff!.Value, landing!.Value, 2); // symmetric arc: apex at x = 0
-            Assert.True(landing > 0 && landing < 2.2, "lands on the mat");
+                Assert.True(hj.ShowAngle);
+                angles.Add(hj.Angle);
+                air++;
+                return (new InputFrame(Action: air <= 10 || air > 20), InputFrame.None);
+            }
+            return (InputFrame.None, InputFrame.None);
+        });
+        double step = Rules.HighJumpAngleRate * Game.TickSeconds;
+        Assert.Equal(Rules.HighJumpAngleStart, angles[0]);
+        Assert.Equal(90 - 10 * step, angles[10], 6);
+        Assert.Equal(angles[10], angles[20], 6);              // button up: the angle stays
+        Assert.Equal(angles[20] - 5 * step, angles[25], 6);   // down again: it goes on from there
+        Assert.True(angles.Min() >= Rules.HighJumpAngleMin);
+        for (int i = 1; i < angles.Count; i++) Assert.True(angles[i] <= angles[i - 1], "the meter never goes back up");
+    }
+
+    [Fact]
+    public void ABareTapGoesStraightUpAndComesDownWhereHeTookOff()
+    {
+        bool crossed = false;
+        var sim = FirstTry(Jumper(angle: 89.9), watch: hj => crossed |= hj.CurrentAthlete.X >= 0);
+        Assert.False(crossed, "never reached the bar plane");
+        Assert.True(sim.AttemptsFor(0)[0].Foul);
+        Assert.InRange(sim.CurrentAthlete.X - sim.TakeoffX, 0, 0.3); // the one tick of the tap is one degree
+        var held = FirstTry(Jumper());
+        Assert.True(sim.PeakHeight > held.PeakHeight, $"straight up is the highest: {sim.PeakHeight} vs {held.PeakHeight}");
+        Assert.Equal(0, sim.ClearanceHeight);
+    }
+
+    [Fact]
+    public void TheLessAngleHeSpendsTheHigherHeGoesButHeHasToBeNearTheBar()
+    {
+        // Close to the bar, easing the meter down to 80 clears far more than holding all the way...
+        double eased = FirstTry(Jumper(takeoffX: -0.95, angle: 80)).ClearanceHeight;
+        double held = FirstTry(Jumper(takeoffX: -0.95)).ClearanceHeight;
+        Assert.True(eased > held + 0.1, $"{eased} vs {held}");
+        // ...but from the far end of the zone the same 80 degrees never gets him there.
+        var far = FirstTry(Jumper(takeoffX: -2.0, angle: 80));
+        Assert.True(far.AttemptsFor(0)[0].Foul);
+        Assert.True(FirstTry(Jumper(takeoffX: -2.0)).AttemptsFor(0)[0].Mark.HasValue, "holding all the way does");
+    }
+
+    [Fact]
+    public void RunPressesInTheAirAddSpeedAndHeightUpToACap()
+    {
+        double top = 0;
+        var quiet = FirstTry(Jumper());
+        var tapped = FirstTry(Jumper(taps: 8), watch: hj => top = Math.Max(top, hj.CurrentAthlete.Runner.SpeedCm));
+        Assert.Equal(Rules.HighJumpRunSpeed, quiet.CurrentAthlete.Runner.SpeedCm);
+        Assert.True(top > Rules.HighJumpRunSpeed + 3 * Rules.HighJumpAirBoost, $"speed {top}");
+        Assert.True(tapped.ClearanceHeight > quiet.ClearanceHeight + 0.06, $"{tapped.ClearanceHeight} vs {quiet.ClearanceHeight}");
+        double frantic = 0;
+        FirstTry(Jumper(taps: 30), watch: hj => frantic = Math.Max(frantic, hj.CurrentAthlete.Runner.SpeedCm));
+        Assert.Equal(Rules.HighJumpMaxSpeed, frantic);
+    }
+
+    [Fact]
+    public void WithoutTappingTheLastBarOfTheLastRoundIsOutOfReachFromTheLine()
+    {
+        // Holding JUMP all the way from the white line is enough for the first rounds; round 4 ends at 2.48,
+        // which wants RUN presses in the air (or a braver take-off nearer the bar).
+        double plain = FirstTry(Jumper()).ClearanceHeight;
+        Assert.InRange(plain, 2.40, 2.47);
+        Assert.True(FirstTry(Jumper(taps: 6)).ClearanceHeight >= 2.48);
+    }
+
+    [Fact]
+    public void TheBodyTurnsOverSmoothlyDuringTheFlight()
+    {
+        var rotations = new List<double>();
+        var progress = new List<double>();
+        FirstTry(Jumper(), watch: hj =>
+        {
+            if (hj.State != HighJumpState.Airborne) return;
+            rotations.Add(hj.CurrentAthlete.Rotation);
+            progress.Add(hj.FlightProgress);
+        });
+        Assert.True(rotations.Count > 40, $"{rotations.Count} ticks in the air");
+        for (int i = 1; i < rotations.Count; i++)
+        {
+            Assert.True(rotations[i] >= rotations[i - 1], "never turns back");
+            Assert.True(rotations[i] - rotations[i - 1] < 12, $"no jump in the rotation at tick {i}: {rotations[i - 1]} -> {rotations[i]}");
+            Assert.True(progress[i] >= progress[i - 1]);
         }
+        Assert.True(rotations.Max() > 100, "ends shoulders first");
     }
 
     [Fact]
@@ -746,7 +908,7 @@ public class HighJumpTests
     public void TakingOffFarTooEarlyLandsShortOfTheBar()
     {
         var sim = New();
-        var bot = Jumper(takeoffX: -5.0);
+        var bot = Jumper(takeoffX: -9.0);
         bool crossed = false;
         SimulationRunner.RunUntilFinished(sim, s =>
         {
@@ -785,17 +947,6 @@ public class HighJumpTests
         Assert.True(sim.CurrentAthlete.X <= Rules.HighJumpCrashX + 1e-9);
         Assert.Equal(HighJumpState.Missed, sim.State);
         Assert.Contains(AudioCue.SfxBarFall, SimulationRunner.DrainCues(sim));
-    }
-
-    [Theory]
-    [InlineData(45)]  // released too soon: flat and short on lift
-    [InlineData(90)]  // held to the end: straight up, the run-up is wasted
-    public void AFlatOrVerticalTakeoffMisses(double angle)
-    {
-        var sim = New();
-        var bot = Jumper(angle: angle);
-        SimulationRunner.RunUntilFinished(sim, s => (bot.NextForSimulation(s), InputFrame.None));
-        Assert.All(sim.AttemptsFor(0), t => Assert.True(t.Foul));
     }
 
     [Fact]
@@ -846,44 +997,17 @@ public class HighJumpTests
     }
 
     [Fact]
-    public void PerfectTechniqueClearsTheLastHeightOfTheLastRoundButNotMuchMore()
-    {
-        // The run-up speed is fixed, so the ceiling of the event is set by Rules alone: the best angle on
-        // the white line must clear 2.48 (third bar of round 4) and must not reach 2.54.
-        double peak = Rules.HighJumpPeak(Rules.HighJumpRunSpeed / 100.0, 75, Rules.HighJumpZoneBest);
-        Assert.True(Rules.HighJumpClears(peak, 2.48), $"peak {peak}");
-        Assert.False(Rules.HighJumpClears(peak, 2.54), $"peak {peak}");
-    }
-
-    [Fact]
     public void TheBotClearsEveryBarOfTheLastRoundOnTheRealTickGrid()
     {
-        // Take-off spots and release angles are quantised by the 60 Hz tick (about 17 cm and 1.8 degrees per
-        // tick at the fixed speed), so the round-4 ladder must be clearable in the simulation, not only in the
-        // continuous Rules optimum.
+        // Take-off spots are quantised by the 60 Hz tick (about 17 cm at the fixed speed), so the round-4
+        // ladder must be clearable in the simulation at an ordinary tapping rhythm.
         var sim = New(round: 4);
-        var bot = Jumper();
+        var bot = Jumper(taps: 7);
         SimulationRunner.RunUntilFinished(sim, s => (bot.NextForSimulation(s), InputFrame.None));
         var tries = sim.AttemptsFor(0);
         Assert.Equal(2.40, tries[0].Mark);
         Assert.Equal(2.44, tries[1].Mark);
         Assert.Equal(2.48, tries[2].Mark);
-    }
-
-    [Fact]
-    public void TheHigherTheBarTheNarrowerTheAngleWindow()
-    {
-        int WindowDegrees(double bar)
-        {
-            int ok = 0;
-            for (int angle = 30; angle <= 90; angle++)
-                if (Rules.HighJumpClears(Rules.HighJumpPeak(Rules.HighJumpRunSpeed / 100.0, angle, Rules.HighJumpZoneBest), bar)) ok++;
-            return ok;
-        }
-        int opening = WindowDegrees(2.30), middle = WindowDegrees(2.40), top = WindowDegrees(2.48);
-        Assert.InRange(opening, 15, 30);  // about two tenths of a second of holding
-        Assert.True(middle < opening, $"{middle} < {opening}");
-        Assert.InRange(top, 3, 12);       // a late-round third bar wants a precise release
     }
 
     [Fact]
@@ -948,35 +1072,5 @@ public class HighJumpTests
         Assert.Equal(2.30, New(round: 1).BarHeight);
         Assert.Equal(2.34, New(round: 2).BarHeight);
         Assert.Equal(2.40, New(round: 4).BarHeight);
-    }
-
-    [Fact]
-    public void TheTakeoffFactorPeaksOnTheLineAndCollapsesBeforeTheZone()
-    {
-        Assert.Equal(1.0, Rules.HighJumpTakeoffFactor(Rules.HighJumpZoneBest), 6);
-        Assert.Equal(1 - Rules.HighJumpZonePenalty, Rules.HighJumpTakeoffFactor(Rules.HighJumpZoneFar), 6);
-        Assert.Equal(1 - Rules.HighJumpZonePenalty, Rules.HighJumpTakeoffFactor(Rules.HighJumpZoneNear), 6);
-        Assert.True(Rules.HighJumpTakeoffFactor(Rules.HighJumpZoneFar - 0.3) < 0.8);
-        Assert.True(Rules.HighJumpTakeoffFactor(Rules.HighJumpZoneFar - 1.0) < 0.1);
-        // monotonic on either side of the line
-        for (double x = Rules.HighJumpZoneBest; x > -4; x -= 0.1)
-            Assert.True(Rules.HighJumpTakeoffFactor(x - 0.1) <= Rules.HighJumpTakeoffFactor(x) + 1e-9, $"x={x}");
-    }
-
-    [Fact]
-    public void TheBestAngleIsAroundSeventyFiveDegrees()
-    {
-        double best = 0, bestLift = 0;
-        for (double a = 30; a <= 90; a += 1)
-        {
-            double lift = Rules.HighJumpVerticalSpeed(9, a);
-            if (lift > bestLift) { bestLift = lift; best = a; }
-        }
-        Assert.InRange(best, 70, 80);
-        // a mid-paced run at the best angle clears the opening heights with something to spare, but not forever
-        double peak = Rules.HighJumpPeak(8.3, best, Rules.HighJumpZoneBest);
-        Assert.True(Rules.HighJumpClears(peak, 2.30));
-        Assert.True(Rules.HighJumpClears(peak, 2.34));
-        Assert.False(Rules.HighJumpClears(peak, 2.50));
     }
 }
