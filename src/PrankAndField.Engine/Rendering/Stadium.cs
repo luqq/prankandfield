@@ -10,15 +10,10 @@ namespace PrankAndField.Engine.Rendering;
 /// electronic board and the flags, lanes and sectors. Everything is flat colour with hard edges, like the
 /// 1983 arcade: no gradients, no glows, no translucent shadows.
 /// </summary>
-public static class Stadium
+public static partial class Stadium
 {
-    /// <summary>Studio name and year on the advertising boards; the other two boards come from the localizer.</summary>
-    private const string AdStudio = "HIRYU SOFT", AdYear = "1983";
-    private static readonly (Rgba Back, Rgba Fore)[] AdColors =
-    [
-        (Rgba.Hex(0x1A2A7A), Palette.HudYellow), (Palette.FlagRed, Palette.White),
-        (Rgba.Hex(0x1C7A3A), Palette.White), (Palette.HudYellow, Palette.Black),
-    ];
+    /// <summary>Studio name on the board of the open-air backdrop.</summary>
+    private const string AdStudio = "HIRYU SOFT";
 
     private static uint Hash(int a, int b)
     {
@@ -47,109 +42,55 @@ public static class Stadium
         return pts;
     }
 
-    /// <summary>Grandstand: a roof with banks of floodlights over terraces full of spectators with flags and camera flashes, scrolling at half speed.</summary>
+    /// <summary>
+    /// Grandstand of the 1983 arcade: teal terraces with white rails, packed with rows of spectators (dark hair,
+    /// a face and a bright shirt each), scrolling at half speed. A few of them jump and cameras flash now and then.
+    /// </summary>
     public static void DrawStands(DrawList dl, double scrollPx, double time)
     {
         double top = Layout.StandsTop, bottom = Layout.StandsBottom;
-        const double roofH = 5;
-        // roof underside with banks of floodlights (far away: quarter speed)
-        dl.FillRect(0, top, Screen.Width, roofH, Palette.RoofDark);
-        dl.FillRect(0, top + roofH - 1, Screen.Width, 1, Palette.Roof);
-        double lampOff = Mod(scrollPx * 0.25, 48);
-        for (double x = -lampOff - 48; x < Screen.Width + 48; x += 48)
-        {
-            dl.FillRect(x + 1.5, top + 1.4, 9, 0.8, Palette.Grey);
-            for (int k = 0; k < 3; k++) dl.FillRect(x + 2 + k * 3, top + 2.4, 2, 1.6, Palette.Floodlight);
-        }
-        // terraces
-        double terraceTop = top + roofH;
+        dl.FillRect(0, top, Screen.Width, 1.5, Palette.AquaDark);
+        dl.FillRect(0, top + 1.5, Screen.Width, bottom - top - 1.5, Palette.StandRow);
         const int rows = 4;
-        double rowH = (bottom - 2 - terraceTop) / rows;
+        double terraceTop = top + 1.5;
+        double rowH = (bottom - terraceTop) / rows;
         double offset = Mod(scrollPx * 0.5, 4.0);
         int baseCol = (int)Math.Floor(scrollPx * 0.5 / 4.0);
         for (int r = 0; r < rows; r++)
         {
             double y = terraceTop + r * rowH;
-            dl.FillRect(0, y, Screen.Width, rowH, r % 2 == 0 ? Palette.StandRow : Palette.StandRowAlt);
+            dl.FillRect(0, y + rowH - 0.8, Screen.Width, 0.8, Palette.Rail);
             for (int c = -1; c <= Screen.Width / 4 + 1; c++)
             {
                 int worldCol = baseCol + c;
                 uint hsh = Hash(worldCol, r);
                 var shirt = Palette.Crowd[hsh % (uint)Palette.Crowd.Length];
-                var skin = Palette.CrowdSkin[(hsh >> 6) % (uint)Palette.CrowdSkin.Length];
-                // a few spectators wave: bob up and down over time
-                bool waver = (hsh >> 8) % 7 == 0;
-                double bob = waver ? Math.Abs(Math.Sin(time * 5 + hsh % 13)) * 1.2 : 0;
-                double x = c * 4 - offset + ((hsh >> 4) % 2);
-                dl.FillRect(x, y + 1.3 - bob, 2.2, 2.6, shirt);
-                dl.FillRect(x + 0.4, y + 0.2 - bob, 1.4, 1.2, skin);
-                if (waver)
-                {
-                    // raised arms
-                    dl.FillRect(x - 0.3, y + 0.4 - bob, 0.5, 1.4, skin);
-                    dl.FillRect(x + 2.0, y + 0.4 - bob, 0.5, 1.4, skin);
-                }
-                else if ((hsh >> 12) % 9 == 0)
-                {
-                    // a small flag on a stick, fluttering
-                    var flag = Palette.Crowd[(hsh >> 16) % (uint)Palette.Crowd.Length];
-                    double wave = Math.Sin(time * 8 + hsh % 11) * 0.5;
-                    dl.FillRect(x + 2.2, y - 1.4, 0.4, 2.8, Palette.LightGrey);
-                    dl.FillPolygon(flag, new Vec2(x + 2.6, y - 1.4), new Vec2(x + 5.0, y - 0.6 + wave), new Vec2(x + 2.6, y + 0.4));
-                }
+                bool waver = (hsh >> 8) % 11 == 0;
+                double bob = waver ? Math.Floor(Math.Abs(Math.Sin(time * 5 + hsh % 13)) * 1.6) : 0;
+                double x = c * 4 - offset + (r % 2) * 2;
+                dl.FillRect(x, y + 0.3 - bob, 2, 1, Palette.Black);
+                dl.FillRect(x, y + 1.3 - bob, 2, 1.2, Palette.CrowdSkin[0]);
+                dl.FillRect(x - 0.5, y + 2.5 - bob, 3, rowH - 3.3 + bob, shirt);
                 // camera flashes: a handful of photographers, each firing a white pixel for a tenth of a second now and then
-                if ((hsh >> 20) % 23 == 0 && Mod(time * 0.9 + hsh % 17, 7) < 0.1)
-                {
-                    dl.FillRect(x + 0.1, y - 0.4, 2, 2, Palette.White);
-                }
+                if ((hsh >> 20) % 23 == 0 && Mod(time * 0.9 + hsh % 17, 7) < 0.1) dl.FillRect(x, y, 2, 2, Palette.White);
             }
-            dl.FillRect(0, y + rowH - 0.6, Screen.Width, 0.6, Palette.Rail);
         }
-        // front barrier
-        dl.FillRect(0, bottom - 2, Screen.Width, 2, Palette.WallDark);
-        dl.FillRect(0, bottom - 2, Screen.Width, 0.7, Palette.Rail);
     }
 
     /// <summary>
-    /// The wall between the stands and the field: advertising boards scrolling with the stands, the electronic
-    /// board with the event name in the middle and two flags fluttering at the ends.
+    /// The wall between the stands and the field, as in the 1983 arcade: plain lilac concrete with the event
+    /// name painted in black and a flag at each end.
     /// </summary>
     public static void DrawWall(DrawList dl, Localizer loc, string eventName, int round, double scrollPx = 0, double time = 0)
     {
-        string[] ads = [AdStudio, loc["game.title"], loc["stadium.ad_cup"], AdYear];
         double top = Layout.WallTop, h = Layout.WallBottom - Layout.WallTop;
         dl.FillRect(0, top, Screen.Width, h, Palette.Wall);
-        dl.FillRect(0, top, Screen.Width, 1.2, Palette.WallDark);
-        dl.FillRect(0, top + h - 1.5, Screen.Width, 1.5, Palette.WallDark);
-        // the electronic board with the event name: capped so it never reaches the flags, shrinking the text to fit
-        const double boardMaxW = Screen.Width - 60;
+        dl.FillRect(0, top, Screen.Width, 1, Palette.WallDark);
+        dl.FillRect(0, top + h - 1.2, Screen.Width, 1.2, Palette.Black);
         double textW = PixelFont.CanDraw(eventName) ? PixelFont.Measure(eventName, 1) : eventName.Length * PixelFont.CellW;
-        double boardW = Math.Clamp(textW + 18, 96, boardMaxW);
-        double textSize = Math.Min(1, (boardW - 10) / Math.Max(textW, 1));
-        double bx = Screen.Width / 2 - boardW / 2;
-        // advertising boards (their text is dropped where the central board or a flag would cut it)
-        const double flagL = 7, flagR = 21, flag2L = Screen.Width - 23, flag2R = Screen.Width - 9;
-        bool Covered(double l, double r) => (r >= bx - 1 && l <= bx + boardW + 1) || (r >= flagL && l <= flagR) || (r >= flag2L && l <= flag2R);
-        const double panelW = 64;
-        double cycle = panelW * ads.Length;
-        double off = Mod(scrollPx * 0.5, cycle);
-        for (int i = -1; i <= (int)(Screen.Width / panelW) + ads.Length; i++)
-        {
-            double x = i * panelW - off;
-            if (x > Screen.Width || x + panelW < 0) continue;
-            if (x + 2 >= bx - 1 && x + panelW - 2 <= bx + boardW + 1) continue; // fully hidden behind the board
-            int idx = ((i % ads.Length) + ads.Length) % ads.Length;
-            var (back, fore) = AdColors[idx];
-            dl.FillRect(x + 2, top + 3, panelW - 4, 8, back);
-            double adW = PixelFont.Measure(ads[idx], 0.7);
-            double adL = x + panelW / 2 - adW / 2, adR = adL + adW;
-            if (!Covered(adL, adR))
-                PixelFont.Draw(dl, x + panelW / 2, top + 4.6, ads[idx], fore, 0.7, TextAlign.Center);
-        }
-        dl.FillRect(bx - 1, top + 1, boardW + 2, h - 2, Palette.WallDark);
-        dl.FillRect(bx, top + 2, boardW, h - 4, Palette.Scoreboard);
-        double ty = top + (h - PixelFont.GlyphH * textSize) / 2;
-        PixelFont.Draw(dl, Screen.Width / 2, ty, eventName, Palette.ScoreboardText, textSize, TextAlign.Center);
+        double textSize = Math.Min(1, (Screen.Width - 64) / Math.Max(textW, 1));
+        double ty = top + (h - 1 - PixelFont.GlyphH * textSize) / 2 + 0.4;
+        PixelFont.Draw(dl, Screen.Width / 2, ty, eventName, Palette.Black, textSize, TextAlign.Center);
         DrawFlag(dl, 8, top + 2.5, round, time);
         DrawFlag(dl, Screen.Width - 22, top + 2.5, round + 1, time + 1.3);
     }
@@ -189,72 +130,53 @@ public static class Stadium
         }
     }
 
-    /// <summary>Grass with mowing stripes fixed to the world (every 4 m), so they scroll with the camera.</summary>
-    public static void DrawGrass(DrawList dl, double top, double h, double cameraX)
-    {
-        dl.FillRect(0, top, Screen.Width, h, Palette.Grass);
-        double period = 4 * Layout.PxPerMeterX;
-        double first = -Mod(cameraX * Layout.PxPerMeterX, 2 * period);
-        for (double x = first; x < Screen.Width; x += 2 * period) dl.FillRect(x, top, period, h, Palette.GrassStripe);
-    }
+    /// <summary>Turf fixed to the world, so it scrolls with the camera.</summary>
+    public static void DrawGrass(DrawList dl, double top, double h, double cameraX) => DrawTurf(dl, top, h, cameraX);
 
-    /// <summary>Flat terracotta runway between two white lines, with a dark kerb along the grass above it.</summary>
-    private static void DrawRunway(DrawList dl, double top, double w, double h)
-    {
-        if (w <= 0) return;
-        dl.FillRect(0, top - 0.8, w, 0.8, Palette.GrassDark);
-        dl.FillRect(0, top, w, h, Palette.Track);
-        dl.FillRect(0, top, w, 1, Palette.LaneLine);
-        dl.FillRect(0, top + h - 1, w, 1, Palette.LaneLine);
-    }
-
-    /// <summary>A running lane strip: grass, terracotta track with white lines and distance ticks, blocks, start and finish.</summary>
+    /// <summary>
+    /// A running strip as in the 1983 arcade: turf at the top with the distance painted on it in white, and two
+    /// lanes of speckled tartan between white lines below; blocks, start and finish.
+    /// </summary>
     public static void DrawLaneStrip(DrawList dl, double top, double cameraX, int laneNumber, double finishM, string laneLabel, Rgba labelColor)
     {
         double h = Layout.StripHeight;
         dl.PushClip(0, top, Screen.Width, h);
-        DrawGrass(dl, top, h, cameraX);
-        double trackTop = top + 8, trackH = 28;
-        DrawRunway(dl, trackTop, Screen.Width, trackH);
-        dl.FillRect(0, trackTop + trackH / 2 - 0.4, Screen.Width, 0.8, Palette.TrackDark);
+        const double turfH = 13;
+        DrawTurf(dl, top, turfH, cameraX);
+        double trackTop = top + turfH, trackH = h - turfH;
+        FillTartan(dl, 0, trackTop, Screen.Width, trackH, cameraX);
+        double ground = Layout.StripGround(top);
+        double[] lines = [trackTop, trackTop + 11, ground + 2.2];
+        foreach (double ly in lines) dl.FillRect(0, ly, Screen.Width, 1, Palette.LaneLine);
 
-        // distance ticks every 10 m
+        // distance painted on the turf every 10 m, with a tick on the first line
         double firstTick = Math.Floor(cameraX / 10) * 10;
         for (double m = firstTick; m <= cameraX + Screen.Width / Layout.PxPerMeterX + 10; m += 10)
         {
             double sx = Layout.ToScreenX(m, cameraX);
-            if (sx < -4 || sx > Screen.Width + 4) continue;
-            dl.FillRect(sx, trackTop + 1, 1, 4, Palette.LaneLine);
-            dl.FillRect(sx, trackTop + trackH - 5, 1, 4, Palette.LaneLine);
-            if (m > 0 && m < finishM) PixelFont.Draw(dl, sx + 2, trackTop + 2, ((int)m).ToString(), Palette.LaneLine, 0.5);
+            if (sx < -24 || sx > Screen.Width + 4) continue;
+            dl.FillRect(sx, trackTop - 2, 1, 3, Palette.LaneLine);
+            if (m > 0 && m < finishM) PixelFont.Draw(dl, sx + 3, top + 3.5, ((int)m).ToString(), Palette.LaneLine, 1);
         }
-        // start line, blocks, lane number box and the runner's label
+        // start line, blocks, lane number and the runner's label
         double startX = Layout.ToScreenX(0, cameraX);
         if (startX > -40 && startX < Screen.Width)
         {
             dl.FillRect(startX - 1, trackTop, 2, trackH, Palette.LaneLine);
             // starting blocks behind the line
-            dl.FillRect(startX - 7, trackTop + trackH - 2.6, 6, 1, Palette.DarkGrey);
-            dl.FillPolygon(Palette.HudRed.Darker(0.8), new Vec2(startX - 6.5, trackTop + trackH - 2.6), new Vec2(startX - 4.5, trackTop + trackH - 2.6), new Vec2(startX - 4.5, trackTop + trackH - 4.6));
-            dl.FillPolygon(Palette.HudRed.Darker(0.8), new Vec2(startX - 3.5, trackTop + trackH - 2.6), new Vec2(startX - 1.5, trackTop + trackH - 2.6), new Vec2(startX - 1.5, trackTop + trackH - 4.2));
-            dl.FillRect(startX - 16, trackTop + trackH / 2 - 5, 10, 10, Palette.White);
-            PixelFont.Draw(dl, startX - 11, trackTop + trackH / 2 - 3.5, laneNumber.ToString(), Palette.Black, 1, TextAlign.Center);
-            PixelFont.Draw(dl, startX + 14, trackTop + 2.5, laneLabel, labelColor, 1);
+            dl.FillRect(startX - 7, ground - 0.6, 6, 1, Palette.DarkGrey);
+            dl.FillPolygon(Palette.Kerb, new Vec2(startX - 6.5, ground - 0.6), new Vec2(startX - 4.5, ground - 0.6), new Vec2(startX - 4.5, ground - 2.6));
+            dl.FillPolygon(Palette.Kerb, new Vec2(startX - 3.5, ground - 0.6), new Vec2(startX - 1.5, ground - 0.6), new Vec2(startX - 1.5, ground - 2.2));
+            PixelFont.Draw(dl, startX - 11, trackTop + 2.5, laneNumber.ToString(), Palette.LaneLine, 1, TextAlign.Center);
+            PixelFont.Draw(dl, startX + 14, top + 3.5, laneLabel, Palette.White, 1);
         }
-        // finish line (chequered band) with the photo-finish camera on its post
+        // finish line with its red and white post on the turf
         double fx = Layout.ToScreenX(finishM, cameraX);
         if (fx > -10 && fx < Screen.Width + 10)
         {
-            for (int i = 0; i < 7; i++)
-            {
-                dl.FillRect(fx - 1, trackTop + i * 4, 2, 2, Palette.White);
-                dl.FillRect(fx + 1, trackTop + i * 4 + 2, 2, 2, Palette.White);
-            }
-            dl.FillRect(fx - 2, trackTop - 8, 1.2, 8, Palette.White);
-            dl.FillRect(fx - 2, trackTop - 8, 7, 3, Palette.FlagRed);
-            dl.FillRect(fx + 1, trackTop + trackH, 1.2, 5, Palette.White);
-            dl.FillRect(fx - 0.5, trackTop + trackH + 1, 4, 2.6, Palette.DarkGrey);
-            dl.FillCircle(fx + 1.5, trackTop + trackH + 2.3, 0.7, Palette.HudCyan);
+            dl.FillRect(fx - 1, trackTop, 2, trackH, Palette.LaneLine);
+            dl.FillRect(fx - 0.6, top + 3, 1.2, turfH - 3, Palette.White);
+            dl.FillRect(fx + 0.6, top + 3, 7, 3, Palette.SignalRed);
         }
         dl.PopClip();
     }
@@ -281,92 +203,91 @@ public static class Stadium
         dl.FillRect(sx - 3.5, groundY - 0.5, 7, 1, Palette.Hurdle);
     }
 
-    /// <summary>Long-jump runway and sand pit (single wide strip).</summary>
+    /// <summary>Long-jump field: far track, runway, slanted board and the grey sand pit of the arcade.</summary>
     public static void DrawLongJumpField(DrawList dl, double cameraX, double boardM, double landingMark) =>
         DrawJumpField(dl, cameraX, boardM, Rules.LongJumpPitStart, 11.0, 2, landingMark);
 
-    /// <summary>Triple-jump runway: the same strip, with the pit much farther from the board.</summary>
+    /// <summary>Triple-jump runway: the same field, with the pit much farther from the board.</summary>
     public static void DrawTripleJumpField(DrawList dl, double cameraX, double boardM, double pitStartM, IReadOnlyList<double?> landings)
     {
         DrawJumpField(dl, cameraX, boardM, pitStartM, pitStartM + 10.0, (int)Math.Round(pitStartM), landings[2] is double m ? m - boardM : 0);
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
-        // hop and step touch-downs: small foot marks on the runway
+        // hop and step touch-downs: dark foot marks on the runway
         for (int i = 0; i < 2; i++)
         {
             if (landings[i] is not double x) continue;
             double sx = Layout.ToScreenX(x, cameraX);
             if (sx < -4 || sx > Screen.Width + 4) continue;
-            dl.FillRect(sx - 1.5, top + 44, 3, 2, Palette.TrackDark);
-            dl.FillRect(sx - 0.5, top + 34, 1, 9, Palette.LaneLine);
+            dl.FillRect(sx - 2, top + JumpGround - 0.5, 4, 1.5, Palette.Black);
         }
         dl.PopClip();
     }
+
+    /// <summary>Feet line of the jump runway below the top of the field, and how far the oblique view shifts x per pixel down.</summary>
+    private const double JumpGround = 58, JumpSlant = 0.6;
 
     private static void DrawJumpField(DrawList dl, double cameraX, double boardM, double pitStartM, double pitEndM, int firstMarker, double landingMark)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
-        DrawGrass(dl, top, h, cameraX);
-        double runTop = top + 30, runH = 30;
+        DrawTurf(dl, top, h, cameraX);
+        DrawFarTrack(dl, top, cameraX);
+        double ground = top + JumpGround;
+        double runTop = ground - 9, runH = 18;
+        double pitTop = runTop - 9, pitBottom = runTop + runH + 7;
+        // the view is oblique: anything nearer the camera (lower on screen) is drawn further right
+        double Skew(double sx, double y) => sx + (y - ground) * JumpSlant;
         double boardX = Layout.ToScreenX(boardM, cameraX);
         double pitL = Layout.ToScreenX(boardM + pitStartM, cameraX);
         double pitR = Layout.ToScreenX(boardM + pitEndM, cameraX);
         // runway up to the board (and on to the pit when the pit is farther away, as in the triple jump)
-        double runEnd = Math.Max(boardX + 2, pitL);
-        DrawRunway(dl, runTop, Math.Max(0, runEnd), runH);
-        // ticks every 5 m on the runway
-        for (double m = Math.Floor(cameraX / 5) * 5; m <= boardM; m += 5)
+        double runEnd = Math.Max(boardX + 8, pitL + 8);
+        FillTartan(dl, 0, runTop, Math.Max(0, runEnd), runH, cameraX);
+        dl.FillRect(0, runTop, Math.Max(0, runEnd), 1, Palette.LaneLine);
+        dl.FillRect(0, runTop + runH - 1, Math.Max(0, runEnd), 1, Palette.LaneLine);
+        // the take-off board: a slanted white line across the runway
+        dl.Line(Skew(boardX, runTop + 1), runTop + 1, Skew(boardX, runTop + runH - 1), runTop + runH - 1, 1.8, Palette.Board);
+        // sand pit: a grey parallelogram with a white kerb
+        dl.FillPolygon(Palette.White,
+            new Vec2(Skew(pitL, pitTop) - 2, pitTop - 1.5), new Vec2(Skew(pitR, pitTop) + 2, pitTop - 1.5),
+            new Vec2(Skew(pitR, pitBottom) + 2, pitBottom + 1.5), new Vec2(Skew(pitL, pitBottom) - 2, pitBottom + 1.5));
+        dl.FillPolygon(Palette.Sand,
+            new Vec2(Skew(pitL, pitTop), pitTop), new Vec2(Skew(pitR, pitTop), pitTop),
+            new Vec2(Skew(pitR, pitBottom), pitBottom), new Vec2(Skew(pitL, pitBottom), pitBottom));
+        if (pitR > -30 && pitL < Screen.Width + 30)
         {
-            double sx = Layout.ToScreenX(m, cameraX);
-            if (sx < -2 || sx > Screen.Width) continue;
-            dl.FillRect(sx, runTop + 1, 0.8, 3, Palette.LaneLine);
-        }
-        // the board + plasticine
-        dl.FillRect(boardX - 2.5, runTop, 2.5, runH, Palette.Board);
-        dl.FillRect(boardX, runTop, 1, runH, Palette.Plasticine);
-        // sand pit
-        var pit = new[]
-        {
-            new Vec2(pitL, runTop - 4), new Vec2(pitR, runTop - 4), new Vec2(pitR + 6, runTop + runH + 4), new Vec2(pitL - 6, runTop + runH + 4),
-        };
-        dl.FillPolygon(Palette.SandEdge, pit);
-        var sand = new[]
-        {
-            new Vec2(pitL + 1.5, runTop - 2.5), new Vec2(pitR - 1.5, runTop - 2.5), new Vec2(pitR + 4, runTop + runH + 2.5), new Vec2(pitL - 4, runTop + runH + 2.5),
-        };
-        dl.FillPolygon(Palette.Sand, sand);
-        // raked sand: light and dark grains plus the rake lines, fixed to the pit
-        if (pitR > 0 && pitL < Screen.Width)
-        {
-            for (int i = 0; i < 48; i++)
+            for (int i = 0; i < 70; i++)
             {
                 uint hsh = Hash(i, 91);
-                double gx = pitL + 2 + (hsh % 1000) / 1000.0 * (pitR - pitL - 4);
-                double gy = runTop - 1 + ((hsh >> 10) % 1000) / 1000.0 * (runH + 2);
-                dl.FillRect(gx, gy, 0.9, 0.9, (hsh >> 20) % 3 == 0 ? Palette.SandEdge : Palette.SandLight);
-            }
-            for (int k = 1; k < 5; k++)
-            {
-                double ly = runTop + k * runH / 5;
-                dl.FillRect(pitL + 1, ly, pitR - pitL - 2, 0.4, Palette.SandEdge);
+                double gy = pitTop + 1.5 + ((hsh >> 10) % 1000) / 1000.0 * (pitBottom - pitTop - 3);
+                double gx = Skew(pitL, gy) + 2 + (hsh % 1000) / 1000.0 * (pitR - pitL - 4);
+                dl.FillRect(gx, gy, 1, 1, (hsh >> 20) % 3 == 0 ? Palette.SandLight : Palette.SandEdge);
             }
         }
-        // metre markers board (white strip above the pit with numbers)
-        dl.FillRect(pitL, runTop - 10, pitR - pitL, 5, Palette.White);
+        // metre board on its legs behind the pit: numbers over pink ticks
+        double boardY = pitTop - 11;
+        double mbL = Skew(pitL, boardY) - 4, mbR = Skew(pitR, boardY) + 4;
+        dl.FillRect(mbL, boardY, mbR - mbL, 6.5, Palette.White);
         for (int m = firstMarker; m <= (int)Math.Round(pitEndM); m++)
         {
-            double sx = Layout.ToScreenX(boardM + m, cameraX);
-            dl.FillRect(sx, runTop - 10, 0.8, 5, Palette.Black);
-            PixelFont.Draw(dl, sx + 1.5, runTop - 9.5, m.ToString(), Palette.Black, 0.5);
+            double sx = Skew(Layout.ToScreenX(boardM + m, cameraX), boardY);
+            if (sx < -8 || sx > Screen.Width + 8) continue;
+            PixelFont.Draw(dl, sx, boardY + 0.8, m.ToString(), Palette.Black, 0.55, TextAlign.Center);
+            dl.FillRect(sx - 0.4, boardY + 5, 0.8, 1.5, Palette.HudPink);
+            if (m % 2 == 0) dl.FillRect(sx + 9, boardY + 6.5, 3, 2.5, Palette.White);
         }
+        // the small electronic board behind the runway
+        double ebX = Skew(boardX, top + 8) + 8;
+        dl.FillRect(ebX, top + 7, 46, 15, Palette.HudCyan);
+        dl.FillRect(ebX + 1.5, top + 8.5, 43, 12, Palette.Black);
         if (landingMark > 0)
         {
-            // the two footprints and the red measuring line where the jumper landed
+            // the two footprints and the measuring line where the jumper landed
             double sx = Layout.ToScreenX(boardM + landingMark, cameraX);
-            dl.FillEllipse(sx - 1.5, runTop + runH * 0.55, 2.2, 1.2, Palette.SandEdge.Darker(0.8));
-            dl.FillEllipse(sx + 1.0, runTop + runH * 0.62, 2.2, 1.2, Palette.SandEdge.Darker(0.8));
-            dl.FillRect(sx - 0.6, runTop + 4, 1.2, runH - 8, Palette.HudRed);
+            dl.FillRect(sx - 2, ground - 1.5, 2.4, 1.4, Palette.DarkGrey);
+            dl.FillRect(sx + 0.8, ground + 0.6, 2.4, 1.4, Palette.DarkGrey);
+            dl.Line(Skew(sx, pitTop + 2), pitTop + 2, Skew(sx, pitBottom - 2), pitBottom - 2, 1.2, Palette.HudRed);
         }
         dl.PopClip();
     }
@@ -381,42 +302,54 @@ public static class Stadium
             double r = sx - originX;
             if (r > 2) dl.Polyline(0.8, Palette.White, ArcPoints(originX, originY, r, -24, 24));
             else dl.FillRect(sx, top + 6, 0.8, h - 12, Palette.White);
-            PixelFont.Draw(dl, sx + 2, top + 8, m.ToString(), Palette.White, 0.75);
+            PixelFont.Draw(dl, sx + 2, top + 3, m.ToString(), Palette.White, 0.75);
         }
     }
 
-    /// <summary>Javelin runway and landing sector with 10 m arcs.</summary>
+    /// <summary>Javelin field: the far track, the tartan runway with its foul arc and the landing sector with 10 m arcs.</summary>
     public static void DrawJavelinField(DrawList dl, double cameraX, double lineM)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
-        DrawGrass(dl, top, h, cameraX);
-        double runTop = top + 34, runH = 26;
+        DrawTurf(dl, top, h, cameraX);
+        DrawFarTrack(dl, top, cameraX);
+        double runTop = top + 50, runH = 20;
         double lineX = Layout.ToScreenX(lineM, cameraX);
-        DrawRunway(dl, runTop, Math.Max(0, lineX), runH);
+        FillTartan(dl, 0, runTop, Math.Max(0, lineX), runH, cameraX);
+        dl.FillRect(0, runTop, Math.Max(0, lineX), 1, Palette.LaneLine);
+        dl.FillRect(0, runTop + runH - 1, Math.Max(0, lineX), 1, Palette.LaneLine);
         // foul arc at the end of the runway
         double cy = runTop + runH / 2;
-        dl.Polyline(1.6, Palette.White, ArcPoints(lineX - 52, cy, 58, -16, 16, 10));
-        // sector lines
-        double sectorStart = lineX + 4;
-        dl.Line(sectorStart, cy, Screen.Width + 20, top - 10, 0.8, Palette.White);
-        dl.Line(sectorStart, cy, Screen.Width + 20, top + h + 10, 0.8, Palette.White);
-        DrawSectorArcs(dl, lineX, cy, lineM, cameraX, top, h);
+        dl.Polyline(1.6, Palette.White, ArcPoints(lineX - 56, cy, 58, -10, 10, 8));
+        // sector lines and arcs, on the turf below the far track
+        dl.PushClip(0, top + FarTrackBottom, Screen.Width, h - FarTrackBottom);
+        double sectorStart = lineX + 3;
+        dl.Line(sectorStart, cy, sectorStart + 300, cy - 75, 0.8, Palette.White);
+        dl.Line(sectorStart, cy, sectorStart + 300, cy + 75, 0.8, Palette.White);
+        DrawSectorArcs(dl, lineX, cy, lineM, cameraX, top + FarTrackBottom, h - FarTrackBottom);
+        dl.PopClip();
         dl.PopClip();
     }
 
-    /// <summary>Hammer circle with cage on the left and the landing sector to the right.</summary>
+    /// <summary>Hammer field: the far track, the circle inside its cage on the left and the landing sector to the right.</summary>
     public static void DrawHammerField(DrawList dl, double cameraX)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
-        DrawGrass(dl, top, h, cameraX);
+        DrawTurf(dl, top, h, cameraX);
+        DrawFarTrack(dl, top, cameraX);
         double cx = Layout.ToScreenX(0, cameraX);
         double cy = top + 60;
-        // throwing circle: concrete with a rim
-        dl.FillEllipse(cx, cy, 16, 9, Palette.LightGrey);
-        dl.FillEllipse(cx, cy, 14.5, 7.8, Palette.Grey);
-        dl.FillRect(cx - 14, cy - 0.3, 28, 0.6, Palette.DarkGrey);
+        // sector, on the turf below the far track
+        dl.PushClip(0, top + FarTrackBottom, Screen.Width, h - FarTrackBottom);
+        dl.Line(cx + 14, cy, Screen.Width + 400, top - 40, 0.8, Palette.White);
+        dl.Line(cx + 14, cy, Screen.Width + 400, top + h + 40, 0.8, Palette.White);
+        DrawSectorArcs(dl, cx, cy, 0, cameraX, top + FarTrackBottom, h - FarTrackBottom);
+        dl.PopClip();
+        // throwing circle: a tartan disc with a white rim
+        dl.FillEllipse(cx, cy, 16, 9, Palette.White);
+        dl.FillEllipse(cx, cy, 14.5, 7.8, Palette.Track);
+        dl.FillRect(cx - 14, cy - 0.3, 28, 0.6, Palette.TrackDark);
         // cage: posts, three rails and the top ring
         var cage = new List<Vec2>();
         for (int i = 0; i <= 10; i++)
@@ -439,10 +372,6 @@ public static class Stadium
         var topRing = new Vec2[cage.Count];
         for (int i = 0; i < cage.Count; i++) topRing[i] = new Vec2(cage[i].X, cage[i].Y - 14);
         dl.Polyline(1, Palette.Cage, topRing);
-        // sector
-        dl.Line(cx + 14, cy, Screen.Width + 400, top - 40, 0.8, Palette.White);
-        dl.Line(cx + 14, cy, Screen.Width + 400, top + h + 40, 0.8, Palette.White);
-        DrawSectorArcs(dl, cx, cy, 0, cameraX, top, h);
         dl.PopClip();
     }
 
@@ -457,20 +386,21 @@ public static class Stadium
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
-        DrawGrass(dl, top, h, cameraX);
+        DrawTurf(dl, top, h, cameraX);
+        DrawFarTrack(dl, top, cameraX);
         double barX = Layout.ToScreenX(0, cameraX);
-        const double apronTop = -3, apronH = 8;
+        const double apronTop = -12, apronH = 26;
 
-        // apron (approach lane) up to the uprights
-        double apronW = Math.Max(0, barX - 1);
-        dl.FillRect(0, groundY + apronTop, apronW, apronH, Palette.Track);
+        // apron: the wide tartan fan in front of the bar, running under the mat
+        double apronW = Math.Max(0, barX + 58);
+        FillTartan(dl, 0, groundY + apronTop, apronW, apronH, cameraX);
         dl.FillRect(0, groundY + apronTop, apronW, 0.8, Palette.LaneLine);
         dl.FillRect(0, groundY + apronTop + apronH - 0.8, apronW, 0.8, Palette.LaneLine);
         for (double m = Math.Floor(cameraX / 2) * 2; m < 0; m += 2)
         {
             double sx = Layout.ToScreenX(m, cameraX);
             if (sx < -2 || sx > Screen.Width) continue;
-            dl.FillRect(sx, groundY + apronTop + 1, 0.8, 2, Palette.LaneLine);
+            dl.FillRect(sx, groundY + apronTop + 1, 0.8, 3, Palette.LaneLine);
         }
 
         // take-off zone: a pale band with the best spot as a white line
@@ -605,16 +535,28 @@ public static class Stadium
         dl.PopClip();
     }
 
-    /// <summary>The skeet field: the two trap houses and the two fixed sights the clays fly through.</summary>
+    /// <summary>
+    /// The skeet field of the 1984 arcade: open turf dotted with dark pixels and bushes, the grey shooting pad,
+    /// the two trap houses at the edges and the two fixed sights the clays fly through.
+    /// </summary>
     public static void DrawSkeetRange(DrawList dl, double groundY, bool leftHot, bool rightHot, double sightRadius = Rules.SkeetHitRadius)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
         dl.FillRect(0, top, Screen.Width, h, Palette.Grass);
-        dl.FillRect(0, groundY - 3, Screen.Width, 1, Palette.GrassDark);
-        // shooting station
-        dl.FillEllipse(Screen.Width / 2, groundY + 1, 18, 4, Palette.LightGrey);
-        dl.FillEllipse(Screen.Width / 2, groundY + 1, 15, 3, Palette.Grey);
+        Speckle(dl, 0, top, Screen.Width, h, 0, Palette.Black, 10, 6);
+        // bushes
+        for (int i = 0; i < 6; i++)
+        {
+            uint hsh = Hash(i, 33);
+            double bx = 10 + hsh % 236, by = top + 8 + (hsh >> 9) % 60;
+            dl.FillEllipse(bx, by, 3.5, 2.5, Palette.GrassDark);
+            dl.FillRect(bx - 1, by - 1, 1, 1, Palette.Black);
+            dl.FillRect(bx + 1, by + 0.5, 1, 1, Palette.Black);
+        }
+        // shooting pad: a pale concrete fan under the shooter
+        dl.FillEllipse(Screen.Width / 2, groundY + 3, 22, 6, Palette.Kerb);
+        dl.FillEllipse(Screen.Width / 2, groundY + 3, 19.5, 4.8, Palette.Khaki);
         // low house on the left, high house on the right
         DrawTrapHouse(dl, Rules.SkeetLeftHouse * Layout.PxPerMeterX, groundY, 11, Rules.SkeetLaunchHeight * Layout.SkeetPxPerMeterY, faceRight: true);
         DrawTrapHouse(dl, Rules.SkeetRightHouse * Layout.PxPerMeterX, groundY, 11, Rules.SkeetLaunchHeight * Layout.SkeetPxPerMeterY + 8, faceRight: false);
@@ -626,28 +568,30 @@ public static class Stadium
 
     private static void DrawTrapHouse(DrawList dl, double cx, double groundY, double w, double h, bool faceRight)
     {
-        dl.FillRect(cx - w / 2, groundY - h, w, h, Palette.House);
-        dl.FillRect(cx - w / 2, groundY - h, w, 1.2, Palette.LightGrey);
-        double doorX = faceRight ? cx + w / 2 - 2 : cx - w / 2;
+        // a grey concrete block with a slanted roof, the opening towards the field
+        double l = cx - w / 2, r = cx + w / 2;
+        dl.FillRect(l, groundY - h, w, h, Palette.Kerb);
+        dl.FillPolygon(Palette.Khaki, new Vec2(l, groundY - h), new Vec2(r, groundY - h),
+            new Vec2(faceRight ? r : r - 3, groundY - h - 3), new Vec2(faceRight ? l + 3 : l, groundY - h - 3));
+        double doorX = faceRight ? r - 2 : l;
         dl.FillRect(doorX, groundY - h + 2, 2, 3, Palette.Black);
     }
 
-    /// <summary>A sight as big as its hit zone: it grows with the shooter's streak.</summary>
+    /// <summary>A square sight as big as its hit zone, red like the arcade's: it grows with the shooter's streak and turns yellow on a clay.</summary>
     private static void DrawSight(DrawList dl, double cx, double cy, bool hot, double radiusM)
     {
         double r = radiusM * Layout.SkeetPxPerMeterY;
-        var color = hot ? Palette.SightHot : Palette.Sight;
-        var ring = new Vec2[17];
-        for (int i = 0; i <= 16; i++)
+        var color = hot ? Palette.Lime : Palette.SignalRed;
+        double t = hot ? 1.6 : 1, arm = r * 0.7;
+        for (int sx = -1; sx <= 1; sx += 2)
         {
-            double a = i / 16.0 * Math.PI * 2;
-            ring[i] = new Vec2(cx + Math.Cos(a) * r, cy + Math.Sin(a) * r);
+            for (int sy = -1; sy <= 1; sy += 2)
+            {
+                double x = cx + sx * r, y = cy + sy * r;
+                dl.FillRect(sx < 0 ? x : x - arm, sy < 0 ? y : y - t, arm, t, color);
+                dl.FillRect(sx < 0 ? x : x - t, sy < 0 ? y : y - arm, t, arm, color);
+            }
         }
-        dl.Polyline(hot ? 1.4 : 0.9, color, ring);
-        dl.FillRect(cx - r - 2, cy - 0.4, 4, 0.8, color);
-        dl.FillRect(cx + r - 2, cy - 0.4, 4, 0.8, color);
-        dl.FillRect(cx - 0.4, cy - r - 2, 0.8, 4, color);
-        dl.FillRect(cx - 0.4, cy + r - 2, 0.8, 4, color);
     }
 
     /// <summary>A clay target in flight (golden ones pay a bonus).</summary>
@@ -667,62 +611,85 @@ public static class Stadium
         dl.FillRect(sx - 1.5, up ? sy - 4.5 : sy + 0.5, 3, 4, Palette.LightGrey); // wing
     }
 
-    /// <summary>Vault runway, springboard, the long horse and the landing mat. World x in metres from the start.</summary>
+    /// <summary>
+    /// The gymnastics hall of the 1984 arcade: tartan floor, the teal carpet, the white springboard and horse, the
+    /// dotted landing mat, and the monitor and the judges' desk at the back. World x in metres from the start.
+    /// </summary>
     public static void DrawVaultField(DrawList dl, double cameraX, double boardM, double horseStartM, double horseEndM, double horseHeightM, double groundY)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
-        dl.FillRect(0, top, Screen.Width, h, Palette.Grass);
+        FillTartan(dl, 0, top, Screen.Width, h, cameraX);
+        dl.FillRect(0, top + 4, Screen.Width, 1, Palette.LaneLine);
         double boardX = Layout.ToScreenX(boardM, cameraX);
         double hs = Layout.ToScreenX(horseStartM, cameraX);
         double he = Layout.ToScreenX(horseEndM, cameraX);
-        // runway (a narrow carpet) up to the springboard
-        dl.FillRect(0, groundY - 3, Math.Max(0, boardX - 10), 7, Palette.Track);
-        dl.FillRect(0, groundY - 3, Math.Max(0, boardX - 10), 0.8, Palette.LaneLine);
+        // monitor and judges' desk behind the landing area
+        double mx = he + 26;
+        dl.FillRect(mx + 7, top + 24, 4, 4, Palette.Kerb);
+        dl.FillRect(mx, top + 10, 18, 14, Palette.Khaki);
+        dl.FillRect(mx + 1.5, top + 11.5, 15, 11, Palette.Black);
+        double jx = mx + 30;
+        for (int i = 0; i < 3; i++)
+        {
+            dl.FillRect(jx + 6 + i * 9, top + 9, 3, 2, Palette.Black);
+            dl.FillRect(jx + 6 + i * 9, top + 11, 3, 2, Palette.Skin);
+            dl.FillRect(jx + 5 + i * 9, top + 13, 5, 3, i == 1 ? Palette.SignalRed : Palette.DeepBlue);
+        }
+        dl.FillPolygon(Palette.Kerb, new Vec2(jx, top + 16), new Vec2(jx + 40, top + 16), new Vec2(jx + 44, top + 30), new Vec2(jx + 4, top + 30));
+        dl.FillRect(jx, top + 15, 40, 9, Palette.Cream);
+        dl.FillRect(jx + 8, top + 17, 26, 5, Palette.Lime);
+        dl.FillRect(jx + 9, top + 18, 24, 3, Palette.Black);
+        // the carpet: a teal strip under the whole run, with a tick every 5 m
+        dl.FillRect(0, groundY - 4, Screen.Width, 10, Palette.Teal);
         for (double m = Math.Floor(cameraX / 5) * 5; m < boardM; m += 5)
         {
             double sx = Layout.ToScreenX(m, cameraX);
             if (sx < -2 || sx > Screen.Width) continue;
-            dl.FillRect(sx, groundY - 2, 0.8, 5, Palette.LaneLine);
+            dl.FillRect(sx, groundY - 4, 0.8, 3, Palette.LaneLine);
         }
-        // springboard: a wedge rising towards the horse
+        // springboard: a white wedge rising towards the horse
         double boardLen = Rules.VaultBoardZone * Layout.PxPerMeterX;
-        dl.FillPolygon(Palette.Springboard, new Vec2(boardX - boardLen, groundY + 1), new Vec2(boardX + 4, groundY + 1), new Vec2(boardX + 4, groundY - 5), new Vec2(boardX - boardLen + 4, groundY - 1));
+        dl.FillPolygon(Palette.Black, new Vec2(boardX - boardLen, groundY + 2), new Vec2(boardX + 4, groundY + 2), new Vec2(boardX + 4, groundY + 0.5), new Vec2(boardX - boardLen, groundY + 0.5));
+        dl.FillPolygon(Palette.Cream, new Vec2(boardX - boardLen, groundY + 1), new Vec2(boardX + 4, groundY + 1), new Vec2(boardX + 4, groundY - 5), new Vec2(boardX - boardLen + 4, groundY - 1));
         dl.FillRect(boardX - 2, groundY - 4, 1, 4, Palette.HudRed);
-        // landing mat
-        dl.FillRect(he + 4, groundY - 4, 120, 10, Palette.MatDark);
-        dl.FillRect(he + 5, groundY - 3, 118, 7, Palette.Mat);
-        // the horse: a padded body on two legs
+        // landing mat: a pale dotted parallelogram lying on the carpet
+        double matL = he + 4, matR = he + 124;
+        dl.FillPolygon(Palette.Kerb, new Vec2(matL - 4, groundY - 5), new Vec2(matR - 4, groundY - 5), new Vec2(matR + 5, groundY + 8), new Vec2(matL + 5, groundY + 8));
+        dl.FillPolygon(Palette.Cream, new Vec2(matL - 3, groundY - 4), new Vec2(matR - 5, groundY - 4), new Vec2(matR + 3, groundY + 6), new Vec2(matL + 5, groundY + 6));
+        for (int row = 0; row < 4; row++)
+        {
+            double y = groundY - 3 + row * 2.4;
+            for (double x = Math.Max(matL + row * 2, -3 + (row & 1) * 2); x < Math.Min(matR - 4 + row * 2, Screen.Width); x += 4)
+                dl.FillRect(x, y, 1, 1, Palette.Kerb);
+        }
+        // the horse: a white padded body on two grey legs
         double horseTop = groundY - horseHeightM * Layout.PxPerMeterY;
-        dl.FillRect(hs + 4, horseTop + 4, 3, groundY - horseTop - 4, Palette.HorseLeg);
-        dl.FillRect(he - 7, horseTop + 4, 3, groundY - horseTop - 4, Palette.HorseLeg);
-        dl.FillRect(hs + 1, groundY - 1.5, he - hs - 2, 1.5, Palette.HorseLeg);
-        dl.FillRect(hs, horseTop, he - hs, 8, Palette.Horse);
-        dl.FillEllipse(hs, horseTop + 4, 3, 4, Palette.Horse);
-        dl.FillEllipse(he, horseTop + 4, 3, 4, Palette.Horse);
-        dl.FillRect(hs, horseTop, he - hs, 2.2, Palette.HorseTop);
+        dl.FillRect(hs + 4, horseTop + 4, 3, groundY - horseTop - 4, Palette.Kerb);
+        dl.FillRect(he - 7, horseTop + 4, 3, groundY - horseTop - 4, Palette.Kerb);
+        dl.FillRect(hs + 1, groundY - 1.5, he - hs - 2, 1.5, Palette.Kerb);
+        dl.FillRect(hs, horseTop, he - hs, 8, Palette.Khaki);
+        dl.FillEllipse(hs, horseTop + 4, 3, 4, Palette.Khaki);
+        dl.FillEllipse(he, horseTop + 4, 3, 4, Palette.Khaki);
+        dl.FillRect(hs - 1, horseTop, he - hs + 2, 5, Palette.Cream);
         dl.PopClip();
     }
 
-    /// <summary>The archery range: shooting line on the left and the target face on its stand to the right.</summary>
+    /// <summary>
+    /// The archery range of the 1984 arcade: plain turf, the white shooting line on the left and the black rail
+    /// the target slides along on the right, with the target face on its wooden board.
+    /// </summary>
     public static void DrawArcheryRange(DrawList dl, double shooterX, double targetX, double targetCy, double groundY)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
         dl.FillRect(0, top, Screen.Width, h, Palette.Grass);
-        for (int i = 1; i <= 4; i++) dl.FillRect(0, groundY - 20 * i / 2.0 + 10, Screen.Width, 0.6, Palette.GrassDark);
-        dl.FillRect(0, groundY, Screen.Width, 1, Palette.GrassDark);
-        // shooting line and mat
-        dl.FillRect(shooterX - 8, groundY - 1, 16, 3, Palette.LightGrey);
-        dl.FillRect(shooterX + 2, groundY - 12, 1, 14, Palette.White);
-        // stand
-        dl.Line(targetX - 10, groundY, targetX, targetCy, 1.4, Palette.TargetStand);
-        dl.Line(targetX + 10, groundY, targetX, targetCy, 1.4, Palette.TargetStand);
-        dl.Line(targetX - 10, groundY, targetX + 10, groundY, 1.4, Palette.TargetStand);
-        // face: ten rings, two per colour
+        dl.FillRect(ArcheryLineX, top, 1, h, Palette.Cream);
+        dl.FillRect(targetX - 3, top, 8, h, Palette.Black);
+        // face on its board: ten rings, two per colour
         double r = Rules.ArcheryTargetRadius * Layout.ArcheryPxPerMeter;
         double ring = Rules.ArcheryRing * Layout.ArcheryPxPerMeter;
-        dl.FillCircle(targetX, targetCy, r + 1, Palette.TargetStand);
+        dl.FillRect(targetX - r - 3, targetCy - r - 3, 2 * r + 6, 2 * r + 6, Palette.TargetStand);
         dl.FillCircle(targetX, targetCy, r, Palette.TargetWhite);
         dl.FillCircle(targetX, targetCy, ring * 8, Palette.TargetBlack);
         dl.FillCircle(targetX, targetCy, ring * 6, Palette.TargetBlue);
@@ -744,20 +711,32 @@ public static class Stadium
         dl.FillPolygon(Palette.Fletching, tail, tail + dir * 2.4 + side * 1.4, tail + dir * 2.4 - side * 1.4);
     }
 
-    /// <summary>The weightlifting stage: a wooden platform and the judges' light box.</summary>
+    /// <summary>
+    /// The weightlifting stage of the 1984 arcade: tartan floor, a green platform on a blue striped podium with
+    /// its name plate, and the judges' tower with three lights.
+    /// </summary>
     public static void DrawLiftingPlatform(DrawList dl, double groundY, int lights)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
-        dl.FillRect(0, top, Screen.Width, h, Palette.Grass);
-        dl.FillRect(0, groundY + 6, Screen.Width, h, Palette.GrassDark);
-        double w = 150;
-        dl.FillRect(Screen.Width / 2 - w / 2 - 4, groundY, w + 8, 8, Palette.PlatformEdge);
-        dl.FillRect(Screen.Width / 2 - w / 2, groundY, w, 6, Palette.Platform);
-        for (int i = 1; i < 6; i++) dl.FillRect(Screen.Width / 2 - w / 2 + i * w / 6, groundY, 0.6, 6, Palette.PlatformEdge);
-        // judges' lights, top left of the field
-        dl.FillRect(8, top + 6, 34, 12, Palette.Black);
-        for (int i = 0; i < 3; i++) dl.FillCircle(15 + i * 10, top + 12, 3.2, i < lights ? Palette.LightOn : Palette.LightOff);
+        FillTartan(dl, 0, top, Screen.Width, h, 0);
+        const double cx = Screen.Width / 2, half = 84;
+        double platTop = groundY - 9, platFront = groundY + 4;
+        // podium front: blue and aqua stripes, with the black name plate framed in yellow
+        dl.FillRect(cx - half, platFront, 2 * half, Layout.FieldBottom - platFront, Palette.DeepBlue);
+        for (double x = cx - half; x < cx + half; x += 4) dl.FillRect(x, platFront, 2, Layout.FieldBottom - platFront, Palette.AquaDark);
+        dl.FillRect(cx - half + 6, platFront + 2, 2 * half - 12, Layout.FieldBottom - platFront - 4, Palette.Lime);
+        dl.FillRect(cx - half + 7.5, platFront + 3.5, 2 * half - 15, Layout.FieldBottom - platFront - 7, Palette.Black);
+        // platform top: speckled green, narrower at the back
+        dl.FillPolygon(Palette.Grass, new Vec2(cx - half + 10, platTop), new Vec2(cx + half - 10, platTop), new Vec2(cx + half, platFront), new Vec2(cx - half, platFront));
+        Speckle(dl, cx - half + 10, platTop, 2 * half - 20, platFront - platTop, 0, Palette.GrassDark, 6, 3);
+        dl.FillRect(cx - half, platFront - 0.6, 2 * half, 1.2, Palette.Aqua);
+        // judges' tower on the right of the platform: three lights, top to bottom
+        double tx = cx + half - 22, ty = groundY - 40;
+        dl.FillRect(tx - 1, ty - 1, 12, 32, Palette.Aqua);
+        dl.FillRect(tx, ty, 10, 30, Palette.Black);
+        for (int i = 0; i < 3; i++) dl.FillCircle(tx + 5, ty + 5 + i * 10, 3.2, i < lights ? Palette.LightOn : Palette.LightOff);
+        dl.FillRect(tx + 3, ty + 31, 4, groundY - 6 - (ty + 31), Palette.Kerb);
         dl.PopClip();
     }
 

@@ -34,22 +34,22 @@ public static class Palette
     public static readonly Rgba Star = Rgba.Hex(0xF8F8FF);
 
     // stadium
-    public static readonly Rgba Track = Rgba.Hex(0xC8684A);
-    public static readonly Rgba TrackDark = Rgba.Hex(0xA85238);
+    public static readonly Rgba Track = Rgba.Hex(0xDE6847);
+    public static readonly Rgba TrackDark = Rgba.Hex(0xB84747);
     public static readonly Rgba LaneLine = Rgba.Hex(0xF4F4F4);
-    public static readonly Rgba Grass = Rgba.Hex(0x3CB043);
-    public static readonly Rgba GrassStripe = Rgba.Hex(0x46BE4E);
-    public static readonly Rgba GrassDark = Rgba.Hex(0x2F9437);
-    public static readonly Rgba Sand = Rgba.Hex(0xD8C8A0);
-    public static readonly Rgba SandLight = Rgba.Hex(0xE8DCB8);
-    public static readonly Rgba SandEdge = Rgba.Hex(0xB0A078);
-    public static readonly Rgba Wall = Rgba.Hex(0x9C9C9C);
-    public static readonly Rgba WallDark = Rgba.Hex(0x6E6E6E);
+    public static readonly Rgba Grass = Rgba.Hex(0x00DE00);
+    public static readonly Rgba GrassStripe = Rgba.Hex(0x00DE00);
+    public static readonly Rgba GrassDark = Rgba.Hex(0x21B847);
+    public static readonly Rgba Sand = Rgba.Hex(0xB8B8AB);
+    public static readonly Rgba SandLight = Rgba.Hex(0xD8D8CC);
+    public static readonly Rgba SandEdge = Rgba.Hex(0x979797);
+    public static readonly Rgba Wall = Rgba.Hex(0x9797AB);
+    public static readonly Rgba WallDark = Rgba.Hex(0x686878);
     public static readonly Rgba Roof = Rgba.Hex(0x3A3D4E);
     public static readonly Rgba RoofDark = Rgba.Hex(0x22242E);
-    public static readonly Rgba StandRow = Rgba.Hex(0x8A8A8A);
-    public static readonly Rgba StandRowAlt = Rgba.Hex(0x7A7A7A);
-    public static readonly Rgba Rail = Rgba.Hex(0xE8E8E8);
+    public static readonly Rgba StandRow = Rgba.Hex(0x00B8AB);
+    public static readonly Rgba StandRowAlt = Rgba.Hex(0x00A89C);
+    public static readonly Rgba Rail = Rgba.Hex(0x40E8E8);
     public static readonly Rgba Floodlight = Rgba.Hex(0xFFF6C8);
     public static readonly Rgba Mat = Rgba.Hex(0x3858E8);
     public static readonly Rgba MatDark = Rgba.Hex(0x2840B0);
@@ -69,10 +69,8 @@ public static class Palette
 
     public static readonly Rgba[] Crowd =
     [
-        Rgba.Hex(0xF04040), Rgba.Hex(0x40E040), Rgba.Hex(0x4060F0), Rgba.Hex(0xF0E040),
-        Rgba.Hex(0xF08040), Rgba.Hex(0x40E0E0), Rgba.Hex(0xF040F0), Rgba.Hex(0xF8F8F8),
-        Rgba.Hex(0xF0C090), Rgba.Hex(0x90F090), Rgba.Hex(0x9090F0), Rgba.Hex(0xE0E0E0),
-        Rgba.Hex(0x3030A0), Rgba.Hex(0xA03030), Rgba.Hex(0x30A080), Rgba.Hex(0xE0A0C0),
+        Rgba.Hex(0xFF0000), Rgba.Hex(0xFFFF00), Rgba.Hex(0x0040FF), Rgba.Hex(0xF8F8F8),
+        Rgba.Hex(0xFF0000), Rgba.Hex(0x00FFFF), Rgba.Hex(0x0040FF), Rgba.Hex(0xFFFF00),
     ];
 
     /// <summary>Skin tones of the crowd, so the terraces look like people rather than confetti.</summary>
@@ -132,11 +130,11 @@ public static class Palette
     public static readonly Rgba HorseLeg = Rgba.Hex(0x808080);
     public static readonly Rgba Springboard = Rgba.Hex(0xE8E8E8);
     public static readonly Rgba TargetWhite = Rgba.Hex(0xF8F8F8);
-    public static readonly Rgba TargetBlack = Rgba.Hex(0x202020);
+    public static readonly Rgba TargetBlack = Rgba.Hex(0x21B847);
     public static readonly Rgba TargetBlue = Rgba.Hex(0x3060E0);
     public static readonly Rgba TargetRed = Rgba.Hex(0xE83030);
     public static readonly Rgba TargetGold = Rgba.Hex(0xF8D820);
-    public static readonly Rgba TargetStand = Rgba.Hex(0x806040);
+    public static readonly Rgba TargetStand = Rgba.Hex(0xDE9747);
     public static readonly Rgba Arrow = Rgba.Hex(0xE8D8A0);
     public static readonly Rgba Fletching = Rgba.Hex(0xF84040);
     public static readonly Rgba Bow = Rgba.Hex(0x9C6830);
@@ -147,6 +145,18 @@ public static class Palette
     public static readonly Rgba PlateDark = Rgba.Hex(0x3050E0);
     public static readonly Rgba LightOn = Rgba.Hex(0xF8F8F8);
     public static readonly Rgba LightOff = Rgba.Hex(0x404040);
+
+    // Konami palette of the 1984 backdrops and of the redrawn fields
+    public static readonly Rgba Aqua = Rgba.Hex(0x00FFDE);
+    public static readonly Rgba AquaDark = Rgba.Hex(0x00DEDE);
+    public static readonly Rgba Teal = Rgba.Hex(0x00B897);
+    public static readonly Rgba Khaki = Rgba.Hex(0xB8B897);
+    public static readonly Rgba Kerb = Rgba.Hex(0x979797);
+    public static readonly Rgba CrowdGrey = Rgba.Hex(0x689797);
+    public static readonly Rgba Cream = Rgba.Hex(0xFFFFDE);
+    public static readonly Rgba DeepBlue = Rgba.Hex(0x2121DE);
+    public static readonly Rgba SignalRed = Rgba.Hex(0xFF0000);
+    public static readonly Rgba Lime = Rgba.Hex(0xDEFF00);
 
     // flags
     public static readonly Rgba FlagRed = Rgba.Hex(0xE02020);
