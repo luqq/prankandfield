@@ -6,7 +6,8 @@
 
 <div class="paf-root" id="@_rootId">
     <div class="paf-toolbar">
-        <span class="paf-brand">PRANK &amp; FIELD</span>
+        @* Seven quick taps on the brand open the hidden developer menu (see README). *@
+        <span class="paf-brand" @onclick="OnBrandTap">PRANK &amp; FIELD</span>
         <label class="paf-lang">
             <span>🌐</span>
             <select @onchange="OnLanguageChanged" value="@_language">
@@ -96,6 +97,53 @@
                 }
             </div>
         }
+        @if (_devState && !_devOpen)
+        {
+            <pre class="paf-dev-state">@DevStateText()</pre>
+        }
+        @if (_devOpen)
+        {
+            <div class="paf-online-panel paf-dev-panel" role="dialog" aria-label="@T("dev.title")">
+                <h2>@T("dev.title")</h2>
+                <p class="paf-dev-info">@_devInfo</p>
+                @if (Host.Online is not null)
+                {
+                    <p>@T("dev.offline_only")</p>
+                }
+                else
+                {
+                    <div class="paf-online-modes">
+                        <span>@T("dev.round")</span>
+                        @for (int r = 1; r <= Rules.MaxRound; r++)
+                        {
+                            int round = r;
+                            <button class="paf-btn @(round == _devRound ? "paf-on" : "")" type="button" @onclick="() => _devRound = round">@round</button>
+                        }
+                    </div>
+                    <div class="paf-online-modes">
+                        <span>@T("dev.players")</span>
+                        @for (int n = 1; n <= 2; n++)
+                        {
+                            int players = n;
+                            <button class="paf-btn @(players == _devPlayers ? "paf-on" : "")" type="button" @onclick="() => _devPlayers = players">@players</button>
+                        }
+                    </div>
+                    @foreach (var mode in GameModeExtensions.All)
+                    {
+                        <p class="paf-online-mode">@ModeName(mode)</p>
+                        <div class="paf-dev-events">
+                            @foreach (var kind in mode.Events())
+                            {
+                                <button class="paf-btn" type="button" @onclick="() => DevJump(kind)">@T(kind.Key())</button>
+                            }
+                        </div>
+                    }
+                    <button class="paf-btn paf-online-secondary" type="button" @onclick="DevResetRecords">@T(_devRecordsReset ? "dev.records_done" : "dev.records")</button>
+                }
+                <button class="paf-btn @(_devState ? "paf-on" : "")" type="button" @onclick="() => _devState = !_devState">@T("dev.state")</button>
+                <button class="paf-btn paf-online-secondary" type="button" @onclick="CloseDev">@T("online.close")</button>
+            </div>
+        }
     </div>
     @* Touch pad: START and JUMP / THROW on the left for one thumb, the two RUN buttons side by side on the right so the
        other thumb can alternate them; the small START stays away from the RUN pair so hammering never hits it. *@
@@ -141,6 +189,68 @@
 
     private static string T(string key, object arg) => Host.Game.Localizer.Format(key, arg);
 
+    // ---- hidden developer menu: seven taps on the brand within three seconds
+    private const int DevTaps = 7;
+    private const long DevTapWindowMs = 3000;
+    private readonly Queue<long> _brandTaps = new();
+    private bool _devOpen;
+    private bool _devState;
+    private bool _devRecordsReset;
+    private int _devRound = 1;
+    private int _devPlayers = 1;
+    private string _devInfo = "";
+
+    private async Task OnBrandTap()
+    {
+        long now = Environment.TickCount64;
+        _brandTaps.Enqueue(now);
+        while (_brandTaps.Count > DevTaps || now - _brandTaps.Peek() > DevTapWindowMs) _brandTaps.Dequeue();
+        if (_brandTaps.Count < DevTaps) return;
+        _brandTaps.Clear();
+        _devOpen = !_devOpen;
+        _devRecordsReset = false;
+        if (_devOpen)
+        {
+            _panelOpen = false;
+            _devInfo = await DevInfo();
+        }
+        else await FocusCanvas();
+    }
+
+    private async Task<string> DevInfo()
+    {
+        string build = "build " + ModuleUrl[(ModuleUrl.LastIndexOf('=') + 1)..];
+        if (_module is null) return build;
+        try { return build + " · " + await _module.InvokeAsync<string>("devInfo"); }
+        catch (JSException) { return build; }
+    }
+
+    private async Task DevJump(EventKind kind)
+    {
+        if (Host.Online is not null) return;
+        Host.Game.JumpToEvent(kind, _devRound, _devPlayers);
+        await CloseDev();
+    }
+
+    private void DevResetRecords()
+    {
+        Host.ResetRecords();
+        _devRecordsReset = true;
+    }
+
+    private async Task CloseDev()
+    {
+        _devOpen = false;
+        await FocusCanvas();
+    }
+
+    /// <summary>The simulation snapshot of <c>paf.state()</c>, one "key: value" per line, for the on-screen overlay.</summary>
+    private static string DevStateText()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(Host.DebugStateJson());
+        return string.Join('\n', doc.RootElement.EnumerateObject().Select(p => p.Name + ": " + p.Value.GetRawText()));
+    }
+
     private static string ModeName(GameMode mode) => T(mode == GameMode.HyperSports ? "mode.hypersports" : "mode.trackfield");
 
     protected override void OnInitialized()
@@ -170,6 +280,7 @@
     private void ToggleOnlinePanel()
     {
         _panelOpen = !_panelOpen;
+        if (_panelOpen) _devOpen = false;
         // Opening the panel from the title proposes the game highlighted on the menu.
         if (_panelOpen && Host.Online is null && Host.Game.State == GameState.Title) _onlineMode = Host.Game.MenuMode;
     }

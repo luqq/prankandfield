@@ -906,7 +906,7 @@ public class HyperSportsGameTests
         Assert.Equal("instr.skeet", EventKind.SkeetShooting.InstructionKey());
         var loc = new Localizer("es-ES");
         Assert.Equal("TIRO AL PLATO", loc[EventKind.SkeetShooting.Key()]);
-        Assert.Equal("HYPER SPORTS", loc[GameMode.HyperSports.Key()]);
+        Assert.Equal("HYPER SPOOFS", loc[GameMode.HyperSports.Key()]);
     }
 
     [Fact]

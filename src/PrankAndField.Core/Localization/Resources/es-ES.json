@@ -8,7 +8,7 @@
   "title.players_1": "1 JUGADOR",
   "title.players_2": "2 JUGADORES",
   "mode.trackfield": "PRANK & FIELD",
-  "mode.hypersports": "HYPER SPORTS",
+  "mode.hypersports": "HYPER SPOOFS",
   "title.controls_p1": "J1  CORRER: Z / X   SALTAR-LANZAR: ESPACIO",
   "title.controls_p2": "J2  CORRER: IZQ / DER   SALTAR-LANZAR: ARRIBA",
   "title.language": "IDIOMA: {0}",
@@ -158,5 +158,12 @@
   "stadium.ad_cup": "COPA VECTOR",
   "crt.button": "CRT",
   "crt.tooltip": "Líneas de barrido CRT",
-  "credit.by": "Diseñado y desarrollado por {0}"
+  "credit.by": "Diseñado y desarrollado por {0}",
+  "dev.title": "MENÚ DE DESARROLLO",
+  "dev.round": "RONDA",
+  "dev.players": "JUGADORES",
+  "dev.state": "ESTADO EN VIVO",
+  "dev.records": "BORRAR RÉCORDS",
+  "dev.records_done": "RÉCORDS BORRADOS",
+  "dev.offline_only": "SAL DE LA PARTIDA ONLINE PARA SALTAR A UNA PRUEBA"
 }
