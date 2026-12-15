@@ -103,7 +103,7 @@ the browser (`localStorage` key `paf.crt`). It is purely cosmetic and costs noth
 | Hammer | Press RUN once to spin; the turn accelerates smoothly and the athlete and the ball turn with it. Press THROW once when the ball glows red in front of you (over the red arc). Every turn adds distance: five turns reach the first standard, seven the last. Any release in the front half is legal but shorter off-centre; behind you is a foul. Ten turns make you dizzy. | 73.00 m |
 | High jump | Press RUN once and the athlete runs up by himself at a fixed speed, as in the 1983 arcade (tapping adds nothing). Press JUMP inside the zone painted before the bar (the white line is best), hold to raise the angle and release at about 75 degrees. The angle and the take-off spot decide the height; inside the zone the apex is always over the bar. The bar rises 4 cm after every clearance and stays after a miss; running into the uprights is a miss too. Clear only on the third try after two misses for the mole. | 2.30 m |
 
-### Hyper Sports events (same engine, one round = the six in this order)
+### Hyper Sports events (same engine, one round = the seven in this order)
 
 | Event | Technique | Qualify |
 |---|---|---|
@@ -113,6 +113,7 @@ the browser (`localStorage` key `paf.crt`). It is purely cosmetic and costs noth
 | Archery | The target bobs up and down 10 m away. Hold THROW to raise the bow (the angle box counts up), release to shoot; the wind (top left) lifts or drops the arrow. Six arrows, 10 points for the gold; three golds in a row pay a bonus. | 30 pts |
 | Triple jump | Run and press JUMP before the board for the hop; hold to set the angle like the long jump. Each time your feet touch down, **PRESS!** shows for a moment: press again (and hold for the angle) for the step and the jump. A late press is a flat, slow bounce. The mark is measured from the board; past the board or short of the pit is a FOUL. | 12.50 m |
 | Weightlifting | The bar starts at the qualifying weight. Alternate RUN to clean it to your chest within five seconds, press JUMP when **PRESS!** shows, then hold it overhead while tapping RUN 1 / RUN 2 to keep the balance meter centred. Three white lights make it a good lift and add 5 kg for your next try. | 150 kg |
+| Pole vault | Press RUN once and the vaulter runs by himself at a fixed speed, carrying the pole (tapping adds nothing). Near the silver box before the uprights press and **hold** JUMP: the tip comes down while you hold it, and where it meets the ground decides the power (the centre of the box is best; outside the box, or running past it, is a FOUL). Keep holding while the pole bends and stands up, and let go when the angle box reads 90 degrees: earlier or later loses height, far too late you come back down with the pole. While still rising, tap RUN for a few extra centimetres. Three tries; the bar rises 5 cm after every clearance and stays after a miss. A tip dead in the centre of the box and a clean vault bring the mole: 1000, doubling for every perfect vault in a row. | 5.65 m |
 
 Later rounds raise the standards (`Rules.cs`). Every 100,000 points earns an extra chance. World records are
 credited to the three-letter name you enter at the start of the credit; the game never asks for initials again.
@@ -155,7 +156,7 @@ From the browser console:
 ```js
 await paf.state()                 // simulation snapshot
 paf.jumpTo("hammer", 2)           // practice an event at a given round
-paf.jumpTo("archery", 1, 2)       // Hyper Sports events: swimming, skeet, longhorse, archery, triplejump, weightlifting
+paf.jumpTo("archery", 1, 2)       // Hyper Sports events: swimming, skeet, longhorse, archery, triplejump, weightlifting, polevault
 paf.setLanguage("ca-ES-valencia")
 ```
 

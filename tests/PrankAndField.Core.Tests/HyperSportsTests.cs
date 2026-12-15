@@ -843,7 +843,7 @@ public class HyperSportsGameTests
         Assert.Equal(GameMode.HyperSports, game.Mode);
         Assert.Equal(EventKind.Swimming100m, game.PracticeEvent);
         Press(game, new InputFrame(Up: true));
-        Assert.Equal(EventKind.Weightlifting, game.PracticeEvent);
+        Assert.Equal(EventKind.PoleVault, game.PracticeEvent);
         Press(game, new InputFrame(Down: true));
         Press(game, new InputFrame(Down: true));
         Press(game, new InputFrame(Down: true));
@@ -886,13 +886,15 @@ public class HyperSportsGameTests
     [Fact]
     public void EventKindsKnowTheirModeUnitAndOrder()
     {
-        Assert.Equal(12, EventKindExtensions.All.Length);
-        Assert.Equal(6, GameMode.HyperSports.Events().Length);
+        Assert.Equal(13, EventKindExtensions.All.Length);
+        Assert.Equal(7, GameMode.HyperSports.Events().Length);
         Assert.All(GameMode.HyperSports.Events(), k => Assert.Equal(GameMode.HyperSports, k.Mode()));
         Assert.All(EventKindExtensions.InOrder, k => Assert.Equal(GameMode.TrackAndField, k.Mode()));
-        Assert.Equal(EventKind.Swimming100m, EventKind.Weightlifting.Next());
+        Assert.Equal(EventKind.PoleVault, EventKind.Weightlifting.Next());
+        Assert.Equal(EventKind.Swimming100m, EventKind.PoleVault.Next());
         Assert.Equal(EventKind.Dash100m, EventKind.HighJump.Next());
-        Assert.True(EventKind.Weightlifting.IsLastOfGame());
+        Assert.True(EventKind.PoleVault.IsLastOfGame());
+        Assert.False(EventKind.Weightlifting.IsLastOfGame());
         Assert.False(EventKind.HighJump.IsLastOfGame() == false);
         Assert.True(EventKind.Swimming100m.IsTimed());
         Assert.True(EventKind.Swimming100m.IsSimultaneous());

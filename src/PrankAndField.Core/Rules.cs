@@ -39,6 +39,7 @@ public static class Rules
         [30, 38, 44, 50],             // archery (points, six arrows of up to 10)
         [12.50, 13.50, 14.50, 15.50], // triple jump (metres)
         [150, 170, 185, 200],         // weightlifting (kilograms)
+        [5.65, 5.80, 5.86, 5.90],     // pole vault (metres)
     ];
 
     public static double QualifyingMark(EventKind kind, int round)
@@ -381,4 +382,51 @@ public static class Rules
 
     /// <summary>Power needed to clean a bar: 1 at 150 kg, growing with the weight.</summary>
     public static double CleanPowerNeeded(double kg) => 1.0 + Math.Max(0, kg - 150) / 150.0;
+
+    // --- Pole vault ---------------------------------------------------------------------------
+    // The bar plane is at x = 0 and the box (the silver trap the pole goes into) just before it.
+    public const double PoleVaultApproachStart = -24.0; // metres before the bar where the run-up starts
+    public const double PoleVaultRunSpeed = 800;        // cm/s of the automatic run-up
+    public const double PoleVaultBoxX = -0.6;           // centre of the box
+    public const double PoleVaultBoxHalfWidth = 0.6;    // the tip must come down within this of the centre (about 9 frames of run-up)
+    public const double PoleVaultPerfectPlant = 0.07;   // within this of the centre the plant is perfect (one frame of run-up)
+    public const double PoleVaultPlantTime = 0.2;       // seconds the tip takes to come down while the button is held
+    public const double PoleVaultGripLength = 4.6;      // metres from the tip to the vaulter's top hand
+    public const double PoleVaultPoleLength = 5.0;
+    public const double PoleVaultCarryHandHeight = 1.2; // hands on the pole while running...
+    public const double PoleVaultPlantHandHeight = 2.1; // ...and stretched overhead at the plant
+    public const double PoleVaultCarryTipHeight = 2.6;  // the tip rides this high during the run-up
+    public const double PoleVaultCrashX = PoleVaultBoxX - 1.6; // still running here without a plant: foul
+    public const double PoleVaultTopTime = 0.85;        // seconds from the plant until the pole stands upright (90 degrees)
+    public const double PoleVaultHoldLimit = 0.30;      // held this long past the top he comes back down with the pole
+    public const double PoleVaultMaxHeight = 6.12;      // bar cleared by a perfect plant and a perfect release, before the taps
+    public const double PoleVaultPlantLoss = 0.30;      // metres lost with the tip at the edge of the box (quadratic)
+    public const double PoleVaultReleaseLoss = 43.2;    // metres lost per second^2 away from the top: 1.2 cm x frames^2
+    public const double PoleVaultTapBoost = 0.02;       // each RUN tap while still rising after letting go...
+    public const double PoleVaultTapCap = 0.10;         // ...up to this much
+    public const double PoleVaultRiseTime = 0.5;        // seconds from letting go to the top of the flight (over the bar)
+    public const double PoleVaultBarStep = 0.05;        // the bar rises this much after every clearance
+    public const double PoleVaultHipHeight = 1.1;       // body centre above the feet
+    public const double PoleVaultBodyClearance = 0.25;  // body centre over the bar at the top of a just-good-enough vault
+    public const double PoleVaultMatStart = 0.5;        // the landing mat: from here...
+    public const double PoleVaultMatEnd = 5.6;          // ...to here
+    public const double PoleVaultMatHeight = 0.9;
+    public const double PoleVaultLandingX = 2.6;        // where he comes down on the mat
+    public const int PoleVaultMoleBonusCap = 8000;      // 1000, 2000, 4000, 8000 for consecutive perfect vaults
+
+    /// <summary>Horizontal distance from the vaulter to the tip when it meets the ground with his arms overhead.</summary>
+    public static double PoleVaultReach => Math.Sqrt(PoleVaultGripLength * PoleVaultGripLength - PoleVaultPlantHandHeight * PoleVaultPlantHandHeight);
+
+    /// <summary>Angle of the pole with the ground at the plant, in degrees; it reaches 90 at <see cref="PoleVaultTopTime"/>.</summary>
+    public static double PoleVaultPlantAngle => Math.Asin(PoleVaultPlantHandHeight / PoleVaultGripLength) * 180.0 / Math.PI;
+
+    /// <summary>
+    /// Highest bar a vault clears before the taps: full height for a tip in the centre of the box let go
+    /// exactly at the top, less the further the plant (metres) and the release (seconds) were off.
+    /// </summary>
+    public static double PoleVaultHeight(double plantError, double releaseError)
+    {
+        double p = plantError / PoleVaultBoxHalfWidth;
+        return Math.Max(0, PoleVaultMaxHeight - PoleVaultPlantLoss * p * p - PoleVaultReleaseLoss * releaseError * releaseError);
+    }
 }

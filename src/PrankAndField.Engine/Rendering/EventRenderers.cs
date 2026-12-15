@@ -24,6 +24,7 @@ public static class EventRenderers
             case ArcherySimulation ar: DrawArchery(dl, game, ar, time); break;
             case TripleJumpSimulation tj: DrawTripleJump(dl, game, tj, time); break;
             case WeightliftingSimulation wl: DrawWeightlifting(dl, game, wl, time); break;
+            case PoleVaultSimulation pv: DrawPoleVault(dl, game, pv, time); break;
         }
         fx.DrawScreen(dl);
     }
@@ -616,6 +617,170 @@ public static class EventRenderers
             return;
         }
         DrawFieldBanner(dl, game, sim);
+    }
+
+    // ------------------------------------------------------------------ pole vault
+
+    // The vault is three times as tall as a high jump, so the scene has its own scale: close to square
+    // pixels per metre, which keeps the pole the same length whether it is carried or standing up.
+    private const double PoleVaultPxX = 14;
+    private const double PoleVaultPxY = 12.5;
+    private const double PoleVaultBarScreenX = 150;
+    private const double PoleVaultMatTopPx = 11;
+
+    private static void DrawPoleVault(DrawList dl, Game game, PoleVaultSimulation pv, double time)
+    {
+        var loc = game.Localizer;
+        var a = pv.CurrentAthlete;
+        double camera = Math.Clamp(a.X - Layout.FollowPx / PoleVaultPxX, Rules.PoleVaultApproachStart - 1.5, -PoleVaultBarScreenX / PoleVaultPxX);
+        double ground = Layout.FieldTop + 90;
+        double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
+        double SX(double m) => (m - camera) * PoleVaultPxX;
+        double SY(double m) => ground - m * PoleVaultPxY;
+
+        dl.PushClip(0, top, Screen.Width, h);
+        Stadium.DrawGrass(dl, top, h, camera * PoleVaultPxX / Layout.PxPerMeterX);
+        double barX = SX(0);
+        double boxL = SX(Rules.PoleVaultBoxX - Rules.PoleVaultBoxHalfWidth), boxR = SX(Rules.PoleVaultBoxX + Rules.PoleVaultBoxHalfWidth);
+
+        // runway up to the box, with a tick every two metres
+        const double laneTop = -3, laneH = 8;
+        dl.FillRect(0, ground + laneTop, Math.Max(0, boxR), laneH, Palette.Track);
+        dl.FillRect(0, ground + laneTop, Math.Max(0, boxR), 0.8, Palette.LaneLine);
+        dl.FillRect(0, ground + laneTop + laneH - 0.8, Math.Max(0, boxR), 0.8, Palette.LaneLine);
+        for (double m = Math.Floor(camera / 2) * 2; m < Rules.PoleVaultBoxX - 1; m += 2)
+        {
+            double sx = SX(m);
+            if (sx >= -2 && sx <= Screen.Width) dl.FillRect(sx, ground + laneTop + 1, 0.8, 2, Palette.LaneLine);
+        }
+
+        // the box: a silver trap sunk into the end of the runway, deepest at the stop board, centre marked
+        dl.FillRect(boxL, ground + laneTop + 0.8, boxR - boxL, laneH - 1.6, Palette.LightGrey);
+        dl.FillPolygon(Palette.Grey, new Vec2(boxL, ground + laneTop + 0.8), new Vec2(boxR, ground + laneTop + 0.8), new Vec2(boxR, ground + 1.5));
+        dl.FillRect(boxR - 1, ground + laneTop + 0.8, 1.2, laneH - 1.6, Palette.DarkGrey);
+        double boxC = SX(Rules.PoleVaultBoxX);
+        dl.FillRect(boxC - 0.5, ground + laneTop + 0.8, 1, laneH - 1.6, pv.PerfectPlant ? Palette.HudYellow : Palette.White);
+
+        // far upright, behind everything
+        double barPx = pv.BarHeight * PoleVaultPxY;
+        double postTop = ground - barPx - 9;
+        const double farDx = 13, farDy = -5;
+        dl.FillRect(barX + farDx - 0.7, postTop + farDy + 2, 1.4, ground + farDy - (postTop + farDy + 2), Palette.Upright.Darker(0.8));
+
+        // landing mat: a big padded box, the top face lighter than the front, with the cushion seams
+        double matL = SX(Rules.PoleVaultMatStart), matR = SX(Rules.PoleVaultMatEnd);
+        dl.FillPolygon(Palette.MatDark, new Vec2(matL - 2, ground - 4), new Vec2(matR, ground - 4), new Vec2(matR + 2, ground + 7), new Vec2(matL - 2, ground + 7));
+        dl.FillPolygon(Palette.Mat, new Vec2(matL + 2, ground - PoleVaultMatTopPx - 3), new Vec2(matR - 2, ground - PoleVaultMatTopPx - 3), new Vec2(matR, ground - 4), new Vec2(matL - 2, ground - 4));
+        for (int k = 1; k < 5; k++)
+        {
+            double sx = matL - 2 + k * (matR - matL + 2) / 5;
+            dl.Line(sx + 1, ground - PoleVaultMatTopPx - 3, sx, ground + 7, 0.5, Palette.MatDark.Darker(0.8));
+        }
+        dl.Line(matL - 2, ground - 4, matR, ground - 4, 0.6, Palette.MatDark.Darker(0.7));
+
+        // near upright with its base plate and height ticks every 10 cm around the bar
+        dl.FillRect(barX - 3, ground - 1, 6, 1.4, Palette.UprightBase);
+        dl.FillRect(barX - 1, postTop, 2, ground - postTop, Palette.Upright);
+        for (int i = -2; i <= 2; i++)
+        {
+            double ty = ground - (pv.BarHeight + i * 0.1) * PoleVaultPxY;
+            dl.FillRect(barX + 1, ty, i == 0 ? 2.2 : 1.2, 0.6, Palette.Black);
+        }
+
+        // bar between the two uprights (seen at an angle), or tumbling onto the mat
+        double barY = ground - barPx;
+        if (pv.BarFallAnim <= 0)
+        {
+            dl.Line(barX, barY, barX + farDx, barY + farDy, 1.4, Palette.Bar);
+            dl.Line(barX + 4, barY + farDy * 4 / farDx, barX + 8, barY + farDy * 8 / farDx, 1.4, Palette.FlagRed);
+        }
+        else
+        {
+            double g = pv.BarFallAnim * pv.BarFallAnim;
+            double nearDrop = Math.Min(1, pv.BarFallAnim * 1.3);
+            double matY = ground - PoleVaultMatTopPx - 1;
+            var b0 = new Vec2(barX + 6 + nearDrop * 6, barY + (matY - barY) * nearDrop * nearDrop);
+            var b1 = new Vec2(barX + farDx + 6 + g * 10, barY + farDy + (matY - 1 - barY - farDy) * g);
+            dl.Line(b0, b1, 1.4, Palette.Bar);
+            var mid = (b0 + b1) * 0.5;
+            dl.FillCircle(mid.X, mid.Y, 1.1, Palette.FlagRed);
+        }
+        PixelFont.Draw(dl, barX + farDx + 4, postTop + farDy + 1, Stadium.FormatMeters(pv.BarHeight), Palette.White, 0.5, TextAlign.Left);
+
+        foreach (var c in pv.Critters) Stadium.DrawCritter(dl, c, SX(c.X), ground + 1);
+
+        // ---- the vaulter and his pole
+        double ax = SX(a.X);
+        bool onPole = pv.State == PoleVaultState.Swing;
+        bool carrying = pv.State is PoleVaultState.Ready or PoleVaultState.Approach or PoleVaultState.Planting
+            || (pv.State == PoleVaultState.Missed && !pv.PolePlanted);
+        var colors = AthleteColors.For(a);
+        if (carrying)
+        {
+            // both hands on the pole: low at the hip while running, stretched overhead at the plant
+            double pl = pv.PlantProgress;
+            var pose = AthleteSprite.PoseFor(a.Pose, a.AnimPhase, time);
+            bool dropped = pv.State == PoleVaultState.Missed;
+            if (!dropped)
+                pose = pose with { ArmNear = 35 + 135 * pl, ElbowNear = 55 * (1 - pl), ArmFar = -35 + 195 * pl, ElbowFar = 80 * (1 - pl) };
+            var tip = new Vec2(SX(pv.TipX), SY(pv.TipHeight) + (pv.TipHeight <= 0 ? 1 : 0));
+            var grip = dropped ? new Vec2(tip.X - Rules.PoleVaultGripLength * PoleVaultPxX, ground + 1) : new Vec2(ax + 2, SY(pv.HandHeight + a.Y));
+            DrawPole(dl, tip, grip, 0);
+            AthleteSprite.Draw(dl, ax, SY(a.Y), pose, colors, 1, a.Rotation, a.PlayerIndex + 1);
+        }
+        else
+        {
+            var tip = new Vec2(SX(pv.TipX), ground + 1);
+            if (onPole)
+            {
+                var (gx, gy) = pv.Grip;
+                DrawPole(dl, tip, new Vec2(SX(gx), SY(gy)), pv.PoleBend);
+            }
+            else if (pv.PolePlanted)
+            {
+                // let go: the pole springs straight and topples back onto the runway
+                double t = pv.TimeSinceRelease;
+                double ang = Math.Max(3, Math.Min(100, pv.PoleAngle) - 8 * t - 75 * t * t) * Math.PI / 180.0;
+                var end = new Vec2(tip.X - Math.Cos(ang) * Rules.PoleVaultGripLength * PoleVaultPxX, tip.Y - Math.Sin(ang) * Rules.PoleVaultGripLength * PoleVaultPxY);
+                DrawPole(dl, tip, end, 0);
+            }
+            bool standingOnMat = pv.OnMat && pv.State is PoleVaultState.Landed or PoleVaultState.Missed && pv.OnMat;
+            double ay = SY(a.Y) - (standingOnMat ? PoleVaultMatTopPx : 0);
+            AthleteSprite.Draw(dl, ax, ay, AthleteSprite.PoseFor(a.Pose, a.AnimPhase, time), colors, 1, a.Rotation, a.PlayerIndex + 1);
+        }
+        dl.PopClip();
+
+        Stadium.DrawStands(dl, camera * PoleVaultPxX, time);
+        Stadium.DrawWall(dl, loc, loc[pv.Kind.Key()], game.Round, camera * PoleVaultPxX, time);
+        Hud.DrawSpeedBar(dl, game, a.Runner.SpeedCm, $"{loc["hud.bar"]} {Stadium.FormatMeters(pv.BarHeight)}");
+        // the pole's angle while he hangs from it: 90 is the moment to let go
+        if (pv.ShowAngle && onPole) Hud.DrawAngleBox(dl, 36, Layout.FieldTop + 8, pv.Angle);
+        DrawFieldBanner(dl, game, pv);
+    }
+
+    /// <summary>The pole from its tip to the top hand (and a little beyond), bowed away from the vaulter by <paramref name="bend"/> (0..1).</summary>
+    private static void DrawPole(DrawList dl, Vec2 tip, Vec2 grip, double bend)
+    {
+        var d = grip - tip;
+        var end = grip + d * 0.09;
+        if (bend <= 0.01)
+        {
+            dl.Line(tip, end, 1.3, Palette.Javelin);
+        }
+        else
+        {
+            // quadratic curve whose belly pushes towards the pit
+            var ctrl = (tip + end) * 0.5 + new Vec2(-d.Y, d.X) * (0.42 * bend);
+            const int n = 10;
+            var pts = new Vec2[n + 1];
+            for (int i = 0; i <= n; i++)
+            {
+                double t = (double)i / n;
+                pts[i] = tip * ((1 - t) * (1 - t)) + ctrl * (2 * t * (1 - t)) + end * (t * t);
+            }
+            dl.Polyline(1.3, Palette.Javelin, pts);
+        }
+        dl.Line(end - d * 0.14, end, 1.7, Palette.HudRed); // grip tape
     }
 
     private static void DrawFieldBanner(DrawList dl, Game game, EventSimulation sim)

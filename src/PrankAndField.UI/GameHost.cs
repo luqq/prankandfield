@@ -265,6 +265,17 @@ public sealed class GameHost
                     snapshot["press"] = wl.JerkPrompt;
                     snapshot["balance"] = Math.Round(wl.Balance, 2);
                     break;
+                case Core.Events.PoleVaultSimulation pv:
+                    snapshot["phase"] = pv.Phase.ToString();
+                    snapshot["sub"] = pv.State.ToString();
+                    snapshot["try"] = pv.CurrentTry;
+                    snapshot["bar"] = pv.BarHeight;
+                    snapshot["barFallen"] = pv.BarFallen;
+                    snapshot["box"] = Rules.PoleVaultBoxX;
+                    snapshot["tip"] = Math.Round(pv.TipLandingX, 2);
+                    snapshot["angle"] = Math.Round(pv.PoleAngle, 1);
+                    snapshot["height"] = Math.Round(pv.VaultHeight, 2);
+                    break;
             }
         }
         return System.Text.Json.JsonSerializer.Serialize(snapshot);

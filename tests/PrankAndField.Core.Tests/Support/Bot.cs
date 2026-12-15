@@ -35,6 +35,15 @@ public sealed class Bot
     /// <summary>High jump: the bot lets go of the button once the meter reaches this angle.</summary>
     public double HighJumpAngle { get; set; } = 75;
 
+    /// <summary>Pole vault: metres past the centre of the box at which the bot aims the tip (0 is a perfect plant).</summary>
+    public double PoleVaultPlantOffset { get; set; }
+
+    /// <summary>Pole vault: frames after the top (negative: before) at which the bot lets go of the pole.</summary>
+    public int PoleVaultReleaseFrames { get; set; }
+
+    /// <summary>Pole vault: when true the bot taps RUN after letting go for the extra centimetres.</summary>
+    public bool PoleVaultTaps { get; set; }
+
     /// <summary>Javelin: the bot lets go of the button once the dial reaches this angle (above 70 it waits for the auto-throw).</summary>
     public double JavelinAngle { get; set; } = Rules.JavelinBestAngle;
 
@@ -159,6 +168,22 @@ public sealed class Bot
                     if (a!.X >= HighJumpTakeoffX) action = true;
                 }
                 else if (hj.State == HighJumpState.Rising) action = hj.Angle < HighJumpAngle;
+                break;
+            case PoleVaultSimulation pv when pv.CurrentAthlete.PlayerIndex == _player && pv.Phase == AttemptPhase.Active:
+                // one RUN press starts the automatic run-up; hold the button so the tip lands where wanted, let go at the top
+                if (pv.State == PoleVaultState.Ready)
+                {
+                    if (!_pressedRun) { _pressedRun = true; run = true; }
+                }
+                else if (pv.State is PoleVaultState.Approach or PoleVaultState.Planting)
+                {
+                    _pressedRun = false;
+                    double step = Rules.PoleVaultRunSpeed / 100.0 * Game.TickSeconds;
+                    if (pv.State == PoleVaultState.Planting || pv.TipLandingX >= Rules.PoleVaultBoxX + PoleVaultPlantOffset - step / 2) action = true;
+                }
+                else if (pv.State == PoleVaultState.Swing)
+                    action = pv.SwingTime < Rules.PoleVaultTopTime + (PoleVaultReleaseFrames - 0.5) * Game.TickSeconds;
+                else if (pv.State == PoleVaultState.Flight && PoleVaultTaps && pv.Rising) { _pulse = !_pulse; run = _pulse; }
                 break;
             case SkeetSimulation sk when sk.CurrentAthlete.PlayerIndex == _player && sk.Phase == TurnPhase.Active:
                 {

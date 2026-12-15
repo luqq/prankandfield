@@ -79,7 +79,7 @@ async function createBridge() {
 
 const EVENT_IDS = {
   dash: 0, longjump: 1, javelin: 2, hurdles: 3, hammer: 4, highjump: 5,
-  swimming: 6, skeet: 7, longhorse: 8, archery: 9, triplejump: 10, weightlifting: 11,
+  swimming: 6, skeet: 7, longhorse: 8, archery: 9, triplejump: 10, weightlifting: 11, polevault: 12,
 };
 
 /**
