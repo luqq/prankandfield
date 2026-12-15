@@ -489,9 +489,10 @@ public class ArcheryTests
         Assert.Equal(10, Rules.ArcheryPoints(0));
         Assert.Equal(10, Rules.ArcheryPoints(0.10));
         Assert.Equal(9, Rules.ArcheryPoints(-0.15));
-        Assert.Equal(1, Rules.ArcheryPoints(0.99));
-        Assert.Equal(1, Rules.ArcheryPoints(1.05));
-        Assert.Equal(0, Rules.ArcheryPoints(1.2));
+        Assert.Equal(3, Rules.ArcheryPoints(0.99));
+        Assert.Equal(1, Rules.ArcheryPoints(1.2));
+        Assert.Equal(1, Rules.ArcheryPoints(1.29));
+        Assert.Equal(0, Rules.ArcheryPoints(1.4));
         Assert.Equal(Rules.ArcheryTargetRadius, 10 * Rules.ArcheryRing, 9);
     }
 

@@ -22,6 +22,7 @@ public sealed class ArcherySimulation : TurnEventSimulation
     private double _launchAngle;
     private bool _holding;
     private int _tens;
+    private bool _touched;   // a button was pressed during this round of arrows
 
     public ArcherySimulation(int round, IReadOnlyList<Athlete> athletes, Rng rng)
         : base(EventKind.Archery, round, athletes, rng)
@@ -29,6 +30,9 @@ public sealed class ArcherySimulation : TurnEventSimulation
     }
 
     protected override double StartX => 0;
+
+    /// <summary>Three rounds of arrows per archer, as in the arcade; the best total is the mark.</summary>
+    protected override int Tries => Rules.ArcheryTries;
 
     public ArcheryState State { get; private set; }
 
@@ -75,6 +79,7 @@ public sealed class ArcherySimulation : TurnEventSimulation
         ArrowIndex = 0;
         Points = 0;
         _tens = 0;
+        _touched = false;
         _targetPhase = 0;
         Stuck.Clear();
         NewArrow();
@@ -105,6 +110,7 @@ public sealed class ArcherySimulation : TurnEventSimulation
                 a.Pose = Pose.Aim;
                 if (e.ActionPressed && !_holding)
                 {
+                    _touched = true;
                     _holding = true;
                     ShowAngle = true;
                     Angle = 0;
@@ -148,7 +154,12 @@ public sealed class ArcherySimulation : TurnEventSimulation
                 if (_time >= 1.1)
                 {
                     ArrowIndex++;
-                    if (ArrowIndex >= Rules.ArcheryArrows) CompleteTurn(Points);
+                    if (ArrowIndex >= Rules.ArcheryArrows)
+                    {
+                        // a whole round without touching the button: the archer is not there, skip his other rounds
+                        if (!_touched) ForfeitRemainingTries();
+                        CompleteTurn(Points);
+                    }
                     else NewArrow();
                 }
                 break;
@@ -212,6 +223,7 @@ public sealed class ArcherySimulation : TurnEventSimulation
         h.Add(_time);
         h.Add(_launchAngle);
         h.Add(_holding);
+        h.Add(_touched);
         h.Add(Angle);
         h.Add(ArrowX);
         h.Add(ArrowY);

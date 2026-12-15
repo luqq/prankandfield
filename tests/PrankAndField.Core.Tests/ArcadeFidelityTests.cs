@@ -166,10 +166,11 @@ public class ArcadeFidelityTests
     {
         var sim = new ArcherySimulation(1, [new Athlete(0, false, "AAA")], new Rng(1));
         var bot = new Bot(0);
-        int nices = 0, tens = 0;
+        int nices = 0, tens = 0, tryNo = 1;
         bool wasNice = false;
         SimulationRunner.RunUntilFinished(sim, s =>
         {
+            if (sim.CurrentTry != tryNo) { tryNo = sim.CurrentTry; nices = 0; } // the stuck arrows are those of the last round
             if (sim.Nice && !wasNice) nices++;
             if (sim.Nice) Assert.Equal(10, sim.LastPoints);
             if (sim.State == ArcheryState.Scored && sim.LastPoints is > 0 and < 10) Assert.False(sim.Nice);

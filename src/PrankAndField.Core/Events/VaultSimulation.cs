@@ -101,7 +101,7 @@ public sealed class VaultSimulation : FieldEventSimulation
                     {
                         Foul(a); // jumped far too early: lands short of the horse
                     }
-                    else if (gap < -0.15)
+                    else if (gap < -0.3)
                     {
                         Foul(a); // missed the board
                     }
@@ -153,7 +153,7 @@ public sealed class VaultSimulation : FieldEventSimulation
                         Stuck = _flightDuration - _time <= Rules.VaultStickWindow;
                     }
                     // the shown spin chases the counted twists at 2.5 turns per second
-                    _spin = Math.Min(_spinTarget, _spin + 2.5 * dt);
+                    _spin = Math.Min(_spinTarget, _spin + 3 * dt);
                     a.X = HorseCentre + _landingDistance * p;
                     a.Y = Rules.VaultHorseHeight * (1 - p) + 4 * _flightHeight * p * (1 - p);
                     a.Rotation = 180 + 180 * p + 360 * _spin;
@@ -187,7 +187,7 @@ public sealed class VaultSimulation : FieldEventSimulation
         State = VaultState.Flight;
         _time = 0;
         _flightDuration = Rules.VaultMinFlight + 0.5 * quality;
-        _flightHeight = Rules.VaultMinHeight + 1.2 * quality;
+        _flightHeight = Rules.VaultMinHeight + 1.0 * quality;
         _landingDistance = 2.0 + 1.5 * quality;
         a.Pose = Pose.Flop;
         Cue(AudioCue.SfxJump);
