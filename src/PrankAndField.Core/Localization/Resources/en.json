@@ -46,6 +46,7 @@
   "hud.arrow": "ARROW {0}/{1}",
   "hud.wind": "WIND",
   "hud.miss": "MISS",
+  "hud.nice": "NICE!",
   "hud.power": "POWER",
   "hud.press": "PRESS!",
   "hud.hold": "HOLD",

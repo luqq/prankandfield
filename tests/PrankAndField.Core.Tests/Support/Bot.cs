@@ -54,9 +54,10 @@ public sealed class Bot
     private double AimAngle(ArcherySimulation ar)
     {
         double best = 0, bestErr = double.MaxValue;
-        for (double deg = 0; deg <= Rules.ArcheryMaxAngle; deg += 0.25)
+        for (double deg = 0; deg <= Rules.ArcheryMaxAngle; deg += 0.1)
         {
-            double rad = deg * Math.PI / 180.0;
+            // deg is the elevation on screen; the bow is tilted ArcheryLaunchAngle(deg)
+            double rad = Rules.ArcheryLaunchAngle(deg) * Math.PI / 180.0;
             double flight = ar.TargetX / (Rules.ArrowSpeed * Math.Cos(rad));
             double hold = deg / Rules.ArcheryAngleRate;
             double y = Rules.ArcheryBowHeight + ar.TargetX * Math.Tan(rad) - Ballistics.G * ar.TargetX * ar.TargetX / (2 * Rules.ArrowSpeed * Rules.ArrowSpeed * Math.Cos(rad) * Math.Cos(rad))
@@ -122,7 +123,7 @@ public sealed class Bot
             case LongJumpSimulation lj when lj.CurrentAthlete.PlayerIndex == _player && lj.Phase == AttemptPhase.Active:
                 if (lj.State == JumpState.Approach)
                 {
-                    if (a!.X >= lj.BoardX - TakeoffMargin) { action = true; _holdUntil = sim.Elapsed + 0.40; }
+                    if (a!.X >= lj.BoardX - TakeoffMargin) { action = true; _holdUntil = sim.Elapsed + 0.38; } // lets go at about 42 degrees, the best angle
                     else run = Tap(dt);
                 }
                 else if (lj.State == JumpState.Rising) action = sim.Elapsed < _holdUntil;
@@ -190,7 +191,7 @@ public sealed class Bot
                 if (ar.State == ArcheryState.Aim)
                 {
                     if (_holdUntil < 0) _holdUntil = AimAngle(ar);
-                    action = ar.Angle < _holdUntil - 0.6;
+                    action = ar.Angle < _holdUntil - 0.5; // the arrow leaves one step (1/3 of a degree) after the release
                 }
                 else _holdUntil = -1;
                 break;

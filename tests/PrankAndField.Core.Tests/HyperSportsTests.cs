@@ -515,12 +515,12 @@ public class ArcheryTests
         Assert.True(down.Value.Height < calm - 0.15, $"down {down.Value.Height} calm {calm}");
     }
 
-    /// <summary>Holds the button 20 ticks, releases, and returns the launch angle and the height at which the arrow reaches the target.</summary>
+    /// <summary>Holds the button 15 ticks, releases, and returns the launch angle and the height at which the arrow reaches the target.</summary>
     private static (double Angle, double Height) ShootFlat(ArcherySimulation sim)
     {
         var e = new ButtonEdges();
         var none = new ButtonEdges();
-        for (int i = 0; i < 20; i++)
+        for (int i = 0; i < 15; i++)
         {
             e.Update(new InputFrame(Action: true));
             sim.Tick(Game.TickSeconds, e, none);
@@ -536,7 +536,8 @@ public class ArcheryTests
 
     private static double Calm(double angleDeg)
     {
-        double rad = angleDeg * Math.PI / 180.0, x = Rules.ArcheryTargetX, v = Rules.ArrowSpeed;
+        // angleDeg is the elevation on screen; the bow is tilted ArcheryLaunchAngle(elevation)
+        double rad = Rules.ArcheryLaunchAngle(angleDeg) * Math.PI / 180.0, x = Rules.ArcheryTargetX, v = Rules.ArrowSpeed;
         return Rules.ArcheryBowHeight + x * Math.Tan(rad) - Ballistics.G * x * x / (2 * v * v * Math.Cos(rad) * Math.Cos(rad));
     }
 

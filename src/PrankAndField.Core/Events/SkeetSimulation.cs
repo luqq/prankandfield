@@ -3,8 +3,10 @@ namespace PrankAndField.Core.Events;
 /// <summary>One clay target in the air. Positions are metres from the left edge and above the ground.</summary>
 public sealed class ClayTarget
 {
-    public ClayTarget(int index, int side, bool golden, double x, double y)
+    public ClayTarget(int index, int side, bool golden, double x, double y, double speed = 1, bool bonusBird = false)
     {
+        Speed = speed;
+        BonusBird = bonusBird;
         Index = index;
         Side = side;
         Golden = golden;
@@ -21,6 +23,12 @@ public sealed class ClayTarget
     /// <summary>A golden target pays a bonus when hit.</summary>
     public bool Golden { get; }
 
+    /// <summary>How fast it flies its arc (1 = the basic pace): fixed at the release from the shooter's streak.</summary>
+    public double Speed { get; }
+
+    /// <summary>The bird released after a perfect round: worth a bonus, not a hit.</summary>
+    public bool BonusBird { get; }
+
     public double X { get; set; }
     public double Y { get; set; }
     public double Age { get; set; }
@@ -32,6 +40,8 @@ public sealed class ClayTarget
 /// Skeet shooting. Clay targets fly out of the two houses and cross the two fixed sights at the top of
 /// their arc: RUN 1 fires the left gun, RUN 2 the right one (JUMP/THROW fires whichever has a target in
 /// its sight). Twenty targets per player, doubles in the second half, a golden one every seventh.
+/// Like the arcade, every consecutive hit enlarges the sights and speeds the next clays up; a miss puts both
+/// back. A perfect round releases a bonus bird.
 /// </summary>
 public sealed class SkeetSimulation : TurnEventSimulation
 {
@@ -39,6 +49,8 @@ public sealed class SkeetSimulation : TurnEventSimulation
     private readonly double[] _flash = new double[2];
     private int _launched;
     private double _nextLaunch;
+    private int _bonusBird;        // 0 = none, 1 = waiting to be released, 2 = released
+    private double _bonusDelay;
 
     public SkeetSimulation(int round, IReadOnlyList<Athlete> athletes, Rng rng)
         : base(EventKind.SkeetShooting, round, athletes, rng)
@@ -52,6 +64,12 @@ public sealed class SkeetSimulation : TurnEventSimulation
     public int Hits { get; private set; }
     public int Shots { get; private set; }
     public int Streak { get; private set; }
+
+    /// <summary>Radius in metres around a sight where a shot connects: it grows with the streak and resets on a miss.</summary>
+    public double SightRadius => Rules.SkeetSightRadius(Streak);
+
+    /// <summary>True once the perfect-round bonus bird has been released.</summary>
+    public bool BonusBirdReleased => _bonusBird == 2;
 
     /// <summary>-1 while the shooter faces the left sight, +1 the right one.</summary>
     public int Facing { get; private set; } = -1;
@@ -77,6 +95,8 @@ public sealed class SkeetSimulation : TurnEventSimulation
         Streak = 0;
         Facing = -1;
         _nextLaunch = Rules.SkeetFirstLaunch;
+        _bonusBird = 0;
+        _bonusDelay = 0;
         _reload[0] = _reload[1] = 0;
         _flash[0] = _flash[1] = 0;
         a.X = StartX;
@@ -110,14 +130,14 @@ public sealed class SkeetSimulation : TurnEventSimulation
         foreach (var t in Targets)
         {
             if (t.Hit || t.Gone) continue;
-            t.Age += dt;
+            t.Age += dt * t.Speed; // same arc through the sight, flown faster
             double dir = t.Side == 0 ? 1 : -1;
             t.X += dir * Rules.SkeetTargetSpeedX * dt;
             t.Y = Rules.SkeetLaunchHeight + Rules.SkeetTargetSpeedY * t.Age - 0.5 * Ballistics.G * t.Age * t.Age;
             if (t.Y < 0 || t.X < -0.5 || t.X > Rules.SkeetFieldWidth + 0.5)
             {
                 t.Gone = true;
-                Streak = 0;
+                if (!t.BonusBird) Streak = 0;
             }
         }
         Targets.RemoveAll(t => t.Gone || (t.Hit && t.Age > 100));
@@ -131,7 +151,7 @@ public sealed class SkeetSimulation : TurnEventSimulation
             else
             {
                 // nothing in a sight yet: fire the gun of the nearest target in flight (or the one faced)
-                var nearest = Targets.Where(t => !t.Hit).OrderBy(t => Math.Abs(t.X - SightX(t.Side))).FirstOrDefault();
+                var nearest = Targets.Where(t => !t.Hit && !t.Gone).OrderBy(t => Math.Abs(t.X - SightX(t.Side))).FirstOrDefault();
                 if (nearest is null) { if (Facing < 0) left = true; else right = true; }
                 else if (nearest.Side == 0) left = true;
                 else right = true;
@@ -140,7 +160,30 @@ public sealed class SkeetSimulation : TurnEventSimulation
         if (left) Fire(0, a);
         if (right) Fire(1, a);
 
-        if (_launched >= Rules.SkeetTargets && Targets.All(t => t.Hit)) CompleteTurn(Hits);
+        if (_launched >= Rules.SkeetTargets && Targets.All(t => t.Hit || t.Gone))
+        {
+            if (Hits < Rules.SkeetTargets || _bonusBird == 2) CompleteTurn(Hits);
+            else if (_bonusBird == 0)
+            {
+                _bonusBird = 1;
+                _bonusDelay = Rules.SkeetBonusBirdDelay;
+            }
+            else
+            {
+                _bonusDelay -= dt;
+                if (_bonusDelay <= 0) ReleaseBonusBird();
+            }
+        }
+    }
+
+    /// <summary>A perfect round: one more target, a bird worth <see cref="Rules.SkeetPerfectBonus"/>. It is not a hit of the mark.</summary>
+    private void ReleaseBonusBird()
+    {
+        _bonusBird = 2;
+        int side = Rng.Next(2);
+        double x = side == 0 ? Rules.SkeetLeftHouse : Rules.SkeetRightHouse;
+        Targets.Add(new ClayTarget(Rules.SkeetTargets + 1, side, true, x, Rules.SkeetLaunchHeight, Rules.SkeetBonusBirdSpeed, bonusBird: true));
+        Cue(AudioCue.SfxBird);
     }
 
     private void Launch(int side)
@@ -148,7 +191,7 @@ public sealed class SkeetSimulation : TurnEventSimulation
         _launched++;
         bool golden = _launched % Rules.SkeetGoldenEvery == 0;
         double x = side == 0 ? Rules.SkeetLeftHouse : Rules.SkeetRightHouse;
-        Targets.Add(new ClayTarget(_launched, side, golden, x, Rules.SkeetLaunchHeight));
+        Targets.Add(new ClayTarget(_launched, side, golden, x, Rules.SkeetLaunchHeight, Rules.SkeetClaySpeed(Streak)));
         Cue(AudioCue.SfxSpring);
     }
 
@@ -162,7 +205,7 @@ public sealed class SkeetSimulation : TurnEventSimulation
             if (t.Hit || t.Gone) continue;
             double dx = t.X - sx, dy = t.Y - Rules.SkeetSightHeight;
             double d = Math.Sqrt(dx * dx + dy * dy);
-            if (d <= Rules.SkeetHitRadius && d < bestD) { best = t; bestD = d; }
+            if (d <= SightRadius && d < bestD) { best = t; bestD = d; }
         }
         return best;
     }
@@ -179,6 +222,15 @@ public sealed class SkeetSimulation : TurnEventSimulation
         if (target is null)
         {
             Streak = 0;
+            return;
+        }
+        if (target.BonusBird)
+        {
+            // off the list at once: it is a bonus, not one of the twenty
+            target.Gone = true;
+            Critters.Add(new FieldCritter("clay", target.X, target.Y, 0.7));
+            Cue(AudioCue.SfxClayBreak);
+            AwardPlainBonus(a.PlayerIndex, Rules.SkeetPerfectBonus);
             return;
         }
         target.Hit = true;
@@ -209,6 +261,8 @@ public sealed class SkeetSimulation : TurnEventSimulation
         h.Add(Shots);
         h.Add(Streak);
         h.Add(Facing);
+        h.Add(_bonusBird);
+        h.Add(_bonusDelay);
         h.Add(_reload[0]);
         h.Add(_reload[1]);
         foreach (var t in Targets)
@@ -220,6 +274,8 @@ public sealed class SkeetSimulation : TurnEventSimulation
             h.Add(t.Y);
             h.Add(t.Age);
             h.Add(t.Hit);
+            h.Add(t.Speed);
+            h.Add(t.BonusBird);
         }
     }
 }
