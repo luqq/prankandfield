@@ -4,16 +4,19 @@ public enum HammerState
 {
     Ready,      // waiting for a RUN press
     Spinning,
+    Aiming,     // THROW held: the direction is set, the angle climbs until the button is released
     Flight,
     Landed,
     Fouled,
 }
 
 /// <summary>
-/// Hammer throw. A RUN press starts the spin, which accelerates continuously: the longer you turn, the farther
-/// the ball goes, but ten revolutions make the athlete dizzy. A single press of the action button releases the
-/// hammer: straight down the sector (the ball glows red) is full distance, anywhere in the front half is legal
-/// but shorter, and a release with the ball behind the thrower is a foul.
+/// Hammer throw, played like the 1983 arcade: "PRESS RUN AND RELEASE. PRESS THROW AT PROPER POSITION. HOLD TO
+/// DETERMINE ANGLE OF THROW". One RUN press starts the spin, which accelerates by itself: the longer you turn,
+/// the farther the ball goes, but ten revolutions make the athlete dizzy. Pressing THROW fixes the direction
+/// (the ball glows red while it points into the sector) and holding it raises the angle from zero; letting go
+/// throws, 45 degrees being the best. A hammer that lands outside the sector lines is a foul, and so is a
+/// press with the ball behind the thrower.
 /// </summary>
 public sealed class HammerSimulation : FieldEventSimulation
 {
@@ -48,11 +51,23 @@ public sealed class HammerSimulation : FieldEventSimulation
     /// <summary>Current spin speed in revolutions per second.</summary>
     public double SpinSpeed => Rules.HammerSpinSpeed(Revolutions);
 
-    /// <summary>True when the hammer is in the sweet spot (drawn red): full distance.</summary>
-    public bool InReleaseArc => Math.Abs(WrapDeg(HammerHeading)) <= Rules.HammerReleaseArc;
+    /// <summary>True while the ball points into the sector (drawn red): a press now is a fair throw.</summary>
+    public bool InReleaseArc => Math.Abs(WrapDeg(HammerHeading)) <= Rules.HammerSectorArc;
 
-    /// <summary>True while the ball is anywhere in front of the thrower: a legal, if weaker, release.</summary>
+    /// <summary>True while the ball is in front of the thrower: a press flies, though outside the sector it lands foul.</summary>
     public bool InFrontHalf => Math.Abs(WrapDeg(HammerHeading)) <= Rules.HammerFoulArc;
+
+    /// <summary>
+    /// Direction of the throw in degrees off the centre of the sector (positive = towards the camera), fixed
+    /// when THROW is pressed; beyond <see cref="Rules.HammerSectorArc"/> the hammer lands outside the lines.
+    /// </summary>
+    public double ThrowHeading { get; private set; }
+
+    /// <summary>Angle the hammer left at (the meter is frozen here during the flight).</summary>
+    public double ReleaseAngle { get; private set; }
+
+    /// <summary>True when the hammer in flight (or just landed) is outside the sector.</summary>
+    public bool OutOfSector => Math.Abs(ThrowHeading) > Rules.HammerSectorArc;
 
     public double HammerX { get; private set; }
     public double HammerY { get; private set; }
@@ -74,6 +89,8 @@ public sealed class HammerSimulation : FieldEventSimulation
         HammerX = 0;
         HammerY = 0;
         Distance = 0;
+        ThrowHeading = 0;
+        ReleaseAngle = 0;
         a.Pose = Pose.Idle;
         a.Rotation = 0;
     }
@@ -93,6 +110,15 @@ public sealed class HammerSimulation : FieldEventSimulation
 
             case HammerState.Spinning:
                 {
+                    // The press is judged where the ball was when the button went down (before this tick's
+                    // turn), so the direction is the one the player saw.
+                    if (e.ActionPressed)
+                    {
+                        if (InFrontHalf) Aim();
+                        else WrongDirection(a);
+                        break;
+                    }
+
                     int before = SpinsCompleted;
                     HammerHeading += SpinSpeed * 360 * dt;
                     Revolutions = (HammerHeading - StartHeading) / 360.0;
@@ -107,13 +133,13 @@ public sealed class HammerSimulation : FieldEventSimulation
                             break;
                         }
                     }
-
-                    if (e.ActionPressed)
-                    {
-                        if (InFrontHalf) Throw(a);
-                        else WrongDirection(a);
-                    }
                 }
+                break;
+
+            case HammerState.Aiming:
+                // The thrower holds the ball where the press caught it while the angle climbs.
+                Angle = Math.Min(Rules.HammerAngleMax, Angle + Rules.HammerAngleRate * dt);
+                if (!e.ActionHeld || Angle >= Rules.HammerAngleMax) Throw(a);
                 break;
 
             case HammerState.Flight:
@@ -130,7 +156,12 @@ public sealed class HammerSimulation : FieldEventSimulation
                         HammerY = 0;
                         State = HammerState.Landed;
                         Cue(AudioCue.SfxLand);
-                        CompleteAttempt(Attempt.Of(Distance), 2.4);
+                        if (OutOfSector)
+                        {
+                            Cue(AudioCue.SfxWhistle);
+                            CompleteAttempt(Attempt.Fouled, 2.4);
+                        }
+                        else CompleteAttempt(Attempt.Of(Distance), 2.4);
                     }
                 }
                 break;
@@ -142,13 +173,22 @@ public sealed class HammerSimulation : FieldEventSimulation
         }
     }
 
+    /// <summary>THROW pressed with the ball in front: the direction is this one, the angle starts at zero.</summary>
+    private void Aim()
+    {
+        State = HammerState.Aiming;
+        ThrowHeading = WrapDeg(HammerHeading);
+        ShowAngle = true;
+        Angle = 0;
+    }
+
     private void Throw(Athlete a)
     {
         State = HammerState.Flight;
         _flightTime = 0;
+        ReleaseAngle = Angle;
         double luck = Rng.Range(0.97, 1.03);
-        double direction = Rules.HammerDirectionFactor(WrapDeg(HammerHeading));
-        Distance = Math.Min(99.99, Rules.HammerDistance(Revolutions, luck) * direction);
+        Distance = Math.Min(99.99, Rules.HammerDistance(Revolutions, luck) * Rules.HammerAngleFactor(Angle));
         _flightDuration = 1.4 + Distance * 0.02;
         HammerHeading = 0;
         a.Rotation = 0;
@@ -160,7 +200,7 @@ public sealed class HammerSimulation : FieldEventSimulation
     {
         if (State != HammerState.Landed) return;
         a.Rotation = 0;
-        a.Pose = Rules.Qualifies(Kind, Round, Distance) ? Pose.Celebrate : Pose.Idle;
+        a.Pose = !OutOfSector && Rules.Qualifies(Kind, Round, Distance) ? Pose.Celebrate : Pose.Idle;
     }
 
     private void WrongDirection(Athlete a)
@@ -181,6 +221,20 @@ public sealed class HammerSimulation : FieldEventSimulation
         a.Pose = Pose.Dizzy;
         ShowBanner(BannerKind.Dizzy, 0, a.PlayerIndex, 1.5);
         Cue(AudioCue.SfxWhistle);
+    }
+
+    public override void AddChecksum(ref StateHash h)
+    {
+        base.AddChecksum(ref h);
+        h.Add((int)State);
+        h.Add(HammerHeading);
+        h.Add(Revolutions);
+        h.Add(ThrowHeading);
+        h.Add(ReleaseAngle);
+        h.Add(Angle);
+        h.Add(Distance);
+        h.Add(_flightTime);
+        h.Add(_foulTimer);
     }
 
     public static double WrapDeg(double deg)

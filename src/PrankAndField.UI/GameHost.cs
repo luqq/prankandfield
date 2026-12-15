@@ -212,6 +212,8 @@ public sealed class GameHost
                     snapshot["heading"] = Core.Events.HammerSimulation.WrapDeg(hm.HammerHeading);
                     snapshot["inArc"] = hm.InReleaseArc;
                     snapshot["inFront"] = hm.InFrontHalf;
+                    snapshot["angle"] = Math.Round(hm.State == Core.Events.HammerState.Aiming ? hm.Angle : hm.ReleaseAngle, 1);
+                    snapshot["throwHeading"] = Math.Round(hm.ThrowHeading, 1);
                     break;
                 case Core.Events.HighJumpSimulation hj:
                     snapshot["phase"] = hj.Phase.ToString();
@@ -222,6 +224,8 @@ public sealed class GameHost
                     snapshot["zone"] = new[] { Rules.HighJumpZoneFar, Rules.HighJumpZoneNear };
                     snapshot["takeoff"] = Math.Round(hj.TakeoffX, 2);
                     snapshot["peak"] = Math.Round(hj.PeakHeight, 2);
+                    snapshot["angle"] = Math.Round(hj.Angle, 1);
+                    snapshot["clearance"] = Math.Round(hj.ClearanceHeight, 2);
                     break;
                 case Core.Events.SkeetSimulation sk:
                     snapshot["phase"] = sk.Phase.ToString();
