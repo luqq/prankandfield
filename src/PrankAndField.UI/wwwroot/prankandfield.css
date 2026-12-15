@@ -247,3 +247,39 @@
   pointer-events: none;
   white-space: nowrap;
 }
+
+/* ---- hidden developer menu (seven taps on the brand) ------------------------ */
+
+.paf-brand { cursor: default; }
+
+.paf-dev-panel { width: min(520px, calc(100% - 16px)); max-height: calc(100% - 8px); padding: 10px 14px; gap: 6px; }
+
+.paf-dev-info {
+  color: #9aa0b4;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.paf-dev-events {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.paf-dev-events .paf-btn { font-size: 11px; padding: 8px 2px; }
+
+.paf-dev-state {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  margin: 0;
+  padding: 4px 6px;
+  background: #06070c;
+  border: 1px solid var(--paf-accent);
+  color: var(--paf-accent);
+  font: 10px/1.25 ui-monospace, Consolas, monospace;
+  text-align: left;
+  pointer-events: none;
+}
+
+.paf-dev-panel .paf-online-modes span { min-width: 5.5em; text-align: left; }

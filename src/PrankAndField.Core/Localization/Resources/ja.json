@@ -8,7 +8,7 @@
   "title.players_1": "1人プレイ",
   "title.players_2": "2人プレイ",
   "mode.trackfield": "PRANK & FIELD",
-  "mode.hypersports": "HYPER SPORTS",
+  "mode.hypersports": "HYPER SPOOFS",
   "title.controls_p1": "1P  走る: Z / X   跳ぶ・投げる: スペース",
   "title.controls_p2": "2P  走る: ← / →   跳ぶ・投げる: ↑",
   "title.language": "言語: {0}",
@@ -158,5 +158,12 @@
   "stadium.ad_cup": "ベクトルカップ",
   "crt.button": "CRT",
   "crt.tooltip": "CRTの走査線",
-  "credit.by": "デザイン・開発: {0}"
+  "credit.by": "デザイン・開発: {0}",
+  "dev.title": "開発メニュー",
+  "dev.round": "ラウンド",
+  "dev.players": "人数",
+  "dev.state": "ライブ状態",
+  "dev.records": "記録をリセット",
+  "dev.records_done": "記録をリセットしました",
+  "dev.offline_only": "オンライン対戦を終了すると種目へ移動できます"
 }
