@@ -629,6 +629,10 @@ public static class EventRenderers
             if (c.Kind == "girls") DrawLiftBonusGirls(dl, c, ax, ground);
         }
         var pose = AthleteSprite.PoseFor(a.Pose, a.AnimPhase, time);
+        // from the floor to the chest the lifter unfolds with the bar: bent over it with both feet on the
+        // platform, then the squat of the clean (the long jump's landing pose used before left him floating)
+        if (live && wl.State is LiftState.Ready or LiftState.Clean && a.Pose is Pose.Land or Pose.Clean)
+            pose = BodyPose.Mix(AthleteSprite.LiftPull, AthleteSprite.PoseFor(Pose.Clean, 0, time), Math.Clamp(wl.BarHeight, 0, 1));
         // as in the arcade the lifter flashes when it is time to press for the jerk
         bool flash = wl.JerkPrompt && (int)(time * 12) % 2 == 0;
         var colors = AthleteColors.For(a);
@@ -706,8 +710,8 @@ public static class EventRenderers
 
     // The vault is three times as tall as a high jump, so the scene has its own scale: close to square
     // pixels per metre, which keeps the pole the same length whether it is carried or standing up.
-    private const double PoleVaultPxX = 14;
-    private const double PoleVaultPxY = 12.5;
+    private const double PoleVaultPxX = 12;
+    private const double PoleVaultPxY = 10.5;
     private const double PoleVaultBarScreenX = 150;
     private const double PoleVaultMatTopPx = 11;
 
@@ -746,7 +750,7 @@ public static class EventRenderers
 
         // far upright, behind everything
         double barPx = pv.BarHeight * PoleVaultPxY;
-        double postTop = ground - barPx - 9;
+        double postTop = ground - barPx - 4;
         const double farDx = 13, farDy = -5;
         dl.FillRect(barX + farDx - 0.7, postTop + farDy + 2, 1.4, ground + farDy - (postTop + farDy + 2), Palette.Upright.Darker(0.8));
 

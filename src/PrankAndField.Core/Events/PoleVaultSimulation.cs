@@ -306,7 +306,14 @@ public sealed class PoleVaultSimulation : FieldEventSimulation
     }
 
     /// <summary>Feet height at the top of the flight: the body centre passes the bar with the clearance to spare.</summary>
-    private double PeakY => Math.Max(Rules.PoleVaultMatHeight + 0.4, _height + Rules.PoleVaultBodyClearance - Rules.PoleVaultHipHeight);
+    private double PeakY => Math.Max(Rules.PoleVaultMatHeight + 0.4, _height + BodyClearance - Rules.PoleVaultHipHeight);
+
+    /// <summary>
+    /// How far over the bar the body passes: the whole clearance on a valid vault, none on one that takes the
+    /// bar with it (it fades in over the last 10 cm so a tap that saves the vault does not make him jump).
+    /// Cosmetic: the result depends only on the height.
+    /// </summary>
+    private double BodyClearance => Rules.PoleVaultBodyClearance * Math.Clamp((_height - BarHeight + 0.1) / 0.1, 0, 1);
 
     private void Fly(Athlete a, double dt, ButtonEdges e)
     {
@@ -321,7 +328,7 @@ public sealed class PoleVaultSimulation : FieldEventSimulation
             double p = _flightTime / Rules.PoleVaultRiseTime;
             a.X = _releaseX + (0 - _releaseX) * p;
             a.Y = _releaseY + (PeakY - _releaseY) * Math.Sin(p * Math.PI / 2);
-            a.Rotation = -180 + 50 * p;     // the feet go over first, then the body turns
+            a.Rotation = -180 + 90 * p;     // the feet go over first; he is lying flat over the bar at the top
             a.AnimPhase = 0.3 * p;
         }
         else
@@ -336,7 +343,7 @@ public sealed class PoleVaultSimulation : FieldEventSimulation
             double q = Math.Min(1, (_flightTime - Rules.PoleVaultRiseTime) / _fallDuration);
             a.X = Rules.PoleVaultLandingX * q;
             a.Y = PeakY * (1 - q * q);
-            a.Rotation = -130 + 40 * q;     // falls on his back, feet away from the runway
+            a.Rotation = -90;               // falls flat on his back
             a.AnimPhase = 0.3 + 0.7 * q;
             if (q >= 1)
             {
