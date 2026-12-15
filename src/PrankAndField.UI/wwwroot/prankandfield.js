@@ -174,6 +174,18 @@ export function getCrt() {
   return state.crt;
 }
 
+/** One line of diagnostics for the hidden developer menu (frame rate, bridge, audio and speech state, viewport). */
+export function devInfo() {
+  const synth = globalThis.speechSynthesis;
+  return [
+    `${state.fps.value ?? "?"} fps`,
+    state.bridge?.kind ?? "no bridge",
+    `audio ${state.audio?.ctx?.state ?? "locked"}`,
+    `voices ${synth ? synth.getVoices().length : "n/a"}`,
+    `${globalThis.innerWidth}x${globalThis.innerHeight}@${globalThis.devicePixelRatio ?? 1}`,
+  ].join(" · ");
+}
+
 export function toggleFullscreen(rootId) {
   const el = document.getElementById(rootId);
   if (!el) return;
@@ -187,6 +199,12 @@ async function loop(ts) {
   if (!state.running) return;
   const dt = Math.min(0.1, Math.max(0, (ts - state.lastTs) / 1000));
   state.lastTs = ts;
+  state.fps.frames++;
+  if (ts - state.fps.last >= 1000) {
+    state.fps.value = Math.round(state.fps.frames * 1000 / (ts - state.fps.last));
+    state.fps.frames = 0;
+    state.fps.last = ts;
+  }
   const konami = performance.now() < state.konamiUntil ? BIT.konami : 0;
   const p1 = state.p1 | state.latch1 | state.touch | state.latchTouch | gamepadMask(0) | konami;
   const p2 = state.p2 | state.latch2 | gamepadMask(1);
