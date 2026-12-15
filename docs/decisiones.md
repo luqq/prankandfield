@@ -59,6 +59,7 @@ Registro de lo que se decidió y por qué, para no volver a discutirlo. Fechas d
 | #21 | 3/11 | Carrera automática en el potro y el salto de altura: una pulsación de correr y el atleta corre solo a velocidad fija, como en los arcades originales |
 | #22 | 3/11 | Retoques tras la revisión del #21: el tiempo muerto de 20 s solo cuenta en la marca, la pulsación del trampolín se juzga antes de la zancada, el salto de altura entra en el checksum y la carrera sube a 1000 cm/s para que el último listón de la ronda 4 no exija fotograma exacto |
 | #23 | 3/11 | Jabalina endurecida con la misma mecánica: dial a 75 grados por segundo (pasa justo por 45), la carrera pesa más y una ventana de técnica en torno a 45 (los extremos del dial tiran un tercio); cada ronda pide una pulsación por segundo más |
+| #27 | 15/12 | Martillo y salto de altura como en el arcade de 1983: en el martillo la pulsación fija la dirección y mantener sube el ángulo (45 óptimo, fuera del sector es nulo); en el salto de altura el medidor baja desde 90 al mantener saltar y correr en el aire sube la altura. Fusionado el 15/12 con la preautorización del usuario para fusionar y desplegar |
 
 Todos están fusionados en `main` salvo el #3 y el #14, cerrados sin fusionar, (el #23 y el #24 se fusionaron el 3 y el 4/11).
 
