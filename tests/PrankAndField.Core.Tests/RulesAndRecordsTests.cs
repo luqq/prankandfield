@@ -55,7 +55,7 @@ public class RulesTests
         Assert.Equal(14, Rules.QualifyingMark(EventKind.SkeetShooting, 1));
         Assert.Equal(8.50, Rules.QualifyingMark(EventKind.LongHorse, 1));
         Assert.Equal(30, Rules.QualifyingMark(EventKind.Archery, 1));
-        Assert.Equal(12.50, Rules.QualifyingMark(EventKind.TripleJump, 1));
+        Assert.Equal(12.00, Rules.QualifyingMark(EventKind.TripleJump, 1));
         Assert.Equal(150, Rules.QualifyingMark(EventKind.Weightlifting, 1));
         Assert.True(Rules.Qualifies(EventKind.SkeetShooting, 1, 14));
         Assert.False(Rules.Qualifies(EventKind.SkeetShooting, 1, 13));

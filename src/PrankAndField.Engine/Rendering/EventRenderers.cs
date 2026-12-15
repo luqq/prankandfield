@@ -539,7 +539,11 @@ public static class EventRenderers
         double ground = Layout.FieldTop + 58;
         Stadium.DrawTripleJumpField(dl, camera, tj.BoardX, Rules.TripleJumpPitStart, tj.Landings);
         dl.PushClip(0, Layout.FieldTop, Screen.Width, Layout.FieldBottom - Layout.FieldTop);
-        foreach (var c in tj.Critters) Stadium.DrawCritter(dl, c, Layout.ToScreenX(c.X, camera), ground);
+        foreach (var c in tj.Critters)
+        {
+            if (c.Kind == "ufo") DrawTripleJumpUfo(dl, c, Layout.ToScreenX(c.X, camera), ground);
+            else Stadium.DrawCritter(dl, c, Layout.ToScreenX(c.X, camera), ground);
+        }
         double ax = Layout.ToScreenX(a.X, camera);
         AthleteSprite.Draw(dl, ax, ground - a.Y * Layout.PxPerMeterY, a, time);
         if (tj.State == TripleJumpState.Contact)
@@ -555,6 +559,19 @@ public static class EventRenderers
         DrawFieldBanner(dl, game, tj);
     }
 
+    /// <summary>The hidden visitor of the triple jump (35, 41 and 45 degrees): a flat saucer crossing the sky with its prize.</summary>
+    private static void DrawTripleJumpUfo(DrawList dl, FieldCritter c, double sx, double groundY)
+    {
+        double x = sx + c.Age * 22;
+        double y = groundY - c.Y * Layout.PxPerMeterY + Math.Sin(c.Age * 9) * 1.5;
+        dl.FillEllipse(x, y - 2.2, 3.4, 2.6, Palette.HudCyan);
+        dl.FillEllipse(x, y, 8.5, 2.2, Palette.LightGrey);
+        dl.FillRect(x - 8.5, y - 0.4, 17, 0.9, Palette.DarkGrey);
+        bool blink = (int)(c.Age * 10) % 2 == 0;
+        for (int i = -1; i <= 1; i++) dl.FillRect(x + i * 5 - 0.6, y + 0.8, 1.2, 1.1, (i == 0) == blink ? Palette.HudYellow : Palette.HudRed);
+        PixelFont.Draw(dl, x, y - 12, Rules.TripleJumpSecretPoints.ToString(), Palette.HudYellow, 0.8, TextAlign.Center);
+    }
+
     // ------------------------------------------------------------------ weightlifting
 
     private static void DrawWeightlifting(DrawList dl, Game game, WeightliftingSimulation wl, double time)
@@ -563,36 +580,39 @@ public static class EventRenderers
         var a = wl.CurrentAthlete;
         double ground = Layout.FieldTop + 84;
         double ax = Screen.Width / 2;
-        Stadium.DrawLiftingPlatform(dl, ground, wl.Lights);
+        bool live = wl.Phase is AttemptPhase.Active or AttemptPhase.Result;
+        Stadium.DrawLiftingPlatform(dl, ground, live ? wl.Lights : 0);
         dl.PushClip(0, Layout.FieldTop, Screen.Width, Layout.FieldBottom - Layout.FieldTop);
-        var pose = AthleteSprite.PoseFor(a.Pose, a.AnimPhase, time);
-        AthleteSprite.Draw(dl, ax, ground, pose, AthleteColors.For(a), 1, a.Rotation, a.PlayerIndex + 1);
-        // the bar follows the hands: on the floor, at the chest or overhead
-        double barY = wl.State switch
+        foreach (var c in wl.Critters)
         {
-            LiftState.Ready => ground - 5.5,
-            LiftState.Clean => ground - 5.5 - wl.PowerFraction * 11,
-            LiftState.Jerk => ground - 16.5,
-            LiftState.Hold or LiftState.Lifted => ground - 30,
-            _ => ground - 5.5,
-        };
-        double barX = ax + (wl.State is LiftState.Hold or LiftState.Lifted ? 0 : 3);
-        double tilt = wl.State == LiftState.Hold ? wl.Balance * 12 : 0;
-        Stadium.DrawBarbell(dl, barX, barY, tilt, wl.Weight);
-        if (wl.JerkPrompt) Hud.DrawPrompt(dl, ax, Layout.FieldTop + 10, loc["hud.press"], Palette.HudYellow, wl.JerkWindowLeft);
-        if (wl.State == LiftState.Hold)
-        {
-            // balance meter above the lifter
-            double mx = ax, my = Layout.FieldTop + 12;
-            dl.FillRect(mx - 30, my, 60, 7, Palette.Black);
-            dl.FillRect(mx - 28, my + 3, 56, 1, Palette.Grey);
-            dl.FillRect(mx - 0.5, my + 1, 1, 5, Palette.HudGreen);
-            dl.FillRect(mx + wl.Balance * 26 - 1.5, my + 1, 3, 5, Math.Abs(wl.Balance) > 0.7 ? Palette.HudRed : Palette.HudYellow);
-            PixelFont.Draw(dl, mx, my + 9, loc["hud.hold"], Palette.HudYellow, 0.7, TextAlign.Center);
+            if (c.Kind == "girls") DrawLiftBonusGirls(dl, c, ax, ground);
         }
-        else if (wl.State == LiftState.Lifted)
+        var pose = AthleteSprite.PoseFor(a.Pose, a.AnimPhase, time);
+        // as in the arcade the lifter flashes when it is time to press for the jerk
+        bool flash = wl.JerkPrompt && (int)(time * 12) % 2 == 0;
+        var colors = AthleteColors.For(a);
+        if (!flash) AthleteSprite.Draw(dl, ax, ground, pose, colors, 1, a.Rotation, a.PlayerIndex + 1);
+        // the bar follows the hands: on the floor (0), at the chest (1) or overhead (2), and falls back after a good lift
+        double h = live ? wl.BarHeight : 0;
+        double barY = ground - 5.5 - (h <= 1 ? h * 11 : 11 + (h - 1) * 13.5);
+        bool overhead = live && (wl.State == LiftState.Hold && wl.DriveFraction >= 0.45 || wl.State == LiftState.Lifted && wl.BarFall <= 0);
+        double barX = ax + (overhead ? 0 : 3);
+        // the arms shake while the bar is still fighting its way up
+        double shake = live && wl.State == LiftState.Hold && !wl.Overhead ? Math.Sin(time * 40) * 0.6 : 0;
+        Stadium.DrawBarbell(dl, barX + shake, barY, 0, wl.Weight);
+        if (live && wl.State == LiftState.Select)
+        {
+            double my = Layout.FieldTop + 8;
+            Hud.DrawPrompt(dl, ax, my, loc["hud.select_weight"], Palette.HudYellow);
+            PixelFont.Draw(dl, ax, my + 16, $"{Math.Round(wl.Weight)} {loc["hud.kg"]}", Palette.White, 1.4, TextAlign.Center);
+            PixelFont.Draw(dl, ax, my + 31, loc["hud.select_weight_help"], Palette.HudCyan, 0.7, TextAlign.Center);
+        }
+        else if (wl.JerkPrompt) Hud.DrawPrompt(dl, ax, Layout.FieldTop + 10, loc["hud.press"], Palette.HudYellow, wl.JerkWindowLeft);
+        else if (live && wl.State == LiftState.Hold)
+            PixelFont.Draw(dl, ax, Layout.FieldTop + 12, loc[wl.Overhead ? "hud.hold" : "hud.push"], (int)(time * 8) % 2 == 0 ? Palette.HudYellow : Palette.White, 1.1, TextAlign.Center);
+        else if (live && wl.State == LiftState.Lifted)
             PixelFont.Draw(dl, ax, Layout.FieldTop + 12, loc["hud.good_lift"], Palette.HudGreen, 1.2, TextAlign.Center);
-        else if (wl.State == LiftState.Dropped)
+        else if (live && wl.State == LiftState.Dropped)
             PixelFont.Draw(dl, ax, Layout.FieldTop + 12, loc["hud.no_lift"], Palette.HudRed, 1.2, TextAlign.Center);
         dl.PopClip();
         Stadium.DrawStands(dl, 0, time);
@@ -600,9 +620,32 @@ public static class EventRenderers
         // weight on the bar, top right
         PixelFont.Draw(dl, Screen.Width - 6, Layout.FieldTop + 4, $"{loc["hud.weight"]} {Math.Round(wl.Weight)} {loc["hud.kg"]}", Palette.White, 0.9, TextAlign.Right);
         string? label = wl.State == LiftState.Clean ? $"{(int)Math.Ceiling(wl.CleanTimeLeft)}" : null;
-        string title = wl.State is LiftState.Hold ? loc["hud.hold"] : loc["hud.power"];
-        Hud.DrawSpeedBar(dl, game, wl.SpeedReadout(a.PlayerIndex), label, 1500, title + "=");
+        Hud.DrawSpeedBar(dl, game, wl.SpeedReadout(a.PlayerIndex), label, 1500, loc["hud.power"] + "=");
         DrawFieldBanner(dl, game, wl);
+    }
+
+    /// <summary>The hidden bonus of the lift (both RUN buttons as the bar lands): three girls walk on with the prize sign.</summary>
+    private static void DrawLiftBonusGirls(DrawList dl, FieldCritter c, double cx, double groundY)
+    {
+        double slide = Math.Min(1, c.Age * 2.5);
+        double baseX = cx + 46 + (1 - slide) * 60;
+        for (int i = 0; i < 3; i++)
+        {
+            double x = baseX + i * 9;
+            double bob = (int)(c.Age * 6 + i) % 2 == 0 ? 0 : 1;
+            double y = groundY - bob;
+            dl.FillRect(x - 1.6, y - 4, 1.2, 4, Palette.Skin);
+            dl.FillRect(x + 0.4, y - 4, 1.2, 4, Palette.Skin);
+            dl.FillPolygon(i == 1 ? Palette.HudCyan : Palette.HudPink, new Vec2(x - 3.2, y - 4), new Vec2(x + 3.2, y - 4), new Vec2(x + 1.6, y - 10), new Vec2(x - 1.6, y - 10));
+            dl.FillRect(x - 3.4, y - 14, 1, 5, Palette.Skin);
+            dl.FillRect(x + 2.4, y - 14, 1, 5, Palette.Skin);
+            dl.FillCircle(x, y - 12, 2, Palette.Skin);
+            dl.FillRect(x - 2.2, y - 14.4, 4.4, 1.6, i == 1 ? Palette.HairBlack : Palette.HairBrown);
+        }
+        double sx = baseX + 9, sy = groundY - 24;
+        dl.FillRect(sx - 15, sy, 30, 9, Palette.White);
+        dl.FillRect(sx - 14, sy + 1, 28, 7, Palette.Black);
+        PixelFont.Draw(dl, sx, sy + 2, Rules.BonusPoints.ToString(), Palette.HudYellow, 0.8, TextAlign.Center);
     }
 
     /// <summary>Banners of a one-turn event: READY before the turn, then the usual banners.</summary>

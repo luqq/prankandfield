@@ -12,7 +12,8 @@ public enum TripleJumpState
 /// <summary>
 /// Triple jump: run up, press before the board for the hop, then press again as the feet touch the ground
 /// for the step and the jump. Each press is held to set that phase's angle; a late press costs speed.
-/// The mark is measured from the board to the final landing.
+/// The mark is measured from the board to the final landing. As in the arcade the phases want rising
+/// angles (about 35, 41 and 45 degrees), and exactly those three bring a hidden 3000-point visitor.
 /// </summary>
 public sealed class TripleJumpSimulation : FieldEventSimulation
 {
@@ -24,6 +25,7 @@ public sealed class TripleJumpSimulation : FieldEventSimulation
     private double _phaseDistance;
     private double _contactTimer;
     private bool _foulJump;
+    private readonly double[] _angles = new double[3];
 
     public TripleJumpSimulation(int round, IReadOnlyList<Athlete> athletes, Rng rng)
         : base(EventKind.TripleJump, round, athletes, rng)
@@ -42,6 +44,12 @@ public sealed class TripleJumpSimulation : FieldEventSimulation
     /// <summary>Where each phase landed (metres from the start), once it did.</summary>
     public IReadOnlyList<double?> Landings => _landings;
 
+    /// <summary>Take-off angle of each phase launched so far in this attempt (0 until it is).</summary>
+    public IReadOnlyList<double> Angles => _angles;
+
+    /// <summary>True once this attempt's three angles called the hidden visitor.</summary>
+    public bool SecretFound { get; private set; }
+
     /// <summary>Phases launched without a press in time.</summary>
     public int LateTakeoffs { get; private set; }
 
@@ -58,7 +66,9 @@ public sealed class TripleJumpSimulation : FieldEventSimulation
         JumpPhase = 0;
         LateTakeoffs = 0;
         _foulJump = false;
+        SecretFound = false;
         Array.Fill(_landings, null);
+        Array.Fill(_angles, 0);
     }
 
     protected override void TickAttempt(double dt, Athlete a, ButtonEdges e)
@@ -136,6 +146,7 @@ public sealed class TripleJumpSimulation : FieldEventSimulation
     {
         _takeoffX = a.X; // whether the press came in time or the window ran out, the phase starts where the feet are
         State = TripleJumpState.Flight;
+        _angles[JumpPhase] = Angle;
         _flightTime = 0;
         _phaseDistance = Rules.TripleJumpPhaseDistance(JumpPhase, _speed, Angle);
         if (_foulJump) _phaseDistance *= 0.9;
@@ -153,7 +164,16 @@ public sealed class TripleJumpSimulation : FieldEventSimulation
             a.Pose = Pose.Land;
             double mark = a.X - BoardX;
             if (_foulJump || mark < Rules.TripleJumpPitStart) CompleteAttempt(Attempt.Fouled);
-            else CompleteAttempt(Attempt.Of(mark));
+            else
+            {
+                CompleteAttempt(Attempt.Of(mark));
+                if (LateTakeoffs == 0 && SecretAngles())
+                {
+                    // 35, 41 and 45 degrees, in that order: the arcade's flying visitor and its 3000 points
+                    SecretFound = true;
+                    AwardBonus(a.PlayerIndex, Rules.TripleJumpSecretPoints, "ufo", a.X - 4, 7);
+                }
+            }
             return;
         }
         JumpPhase++;
@@ -162,6 +182,15 @@ public sealed class TripleJumpSimulation : FieldEventSimulation
         _contactTimer = Rules.TripleJumpContactWindow;
         ShowAngle = false;
         a.Pose = Pose.Land;
+    }
+
+    private bool SecretAngles()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            if (Math.Abs(_angles[i] - Rules.TripleJumpBestAngle(i)) > Rules.TripleJumpSecretTolerance + 1e-9) return false;
+        }
+        return true;
     }
 
     protected override void OnAttemptCompleted(Athlete a, Attempt result) => a.Runner.Locked = false;
@@ -187,6 +216,8 @@ public sealed class TripleJumpSimulation : FieldEventSimulation
         h.Add(_contactTimer);
         h.Add(_foulJump);
         h.Add(Angle);
+        h.Add(SecretFound);
         foreach (var l in _landings) h.Add(l);
+        foreach (double g in _angles) h.Add(g);
     }
 }
