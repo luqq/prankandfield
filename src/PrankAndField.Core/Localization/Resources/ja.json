@@ -8,7 +8,7 @@
   "title.players_1": "1人プレイ",
   "title.players_2": "2人プレイ",
   "mode.trackfield": "PRANK & FIELD",
-  "mode.hypersports": "HYPER SPORTS",
+  "mode.hypersports": "HYPER SPOOFS",
   "title.controls_p1": "1P  走る: Z / X   跳ぶ・投げる: スペース",
   "title.controls_p2": "2P  走る: ← / →   跳ぶ・投げる: ↑",
   "title.language": "言語: {0}",
@@ -79,8 +79,8 @@
   "instr.longjump": "助走して踏み切り板の前でジャンプ、押し続けて角度を上げる",
   "instr.javelin": "助走してラインの前で投げるボタンを押し続ける。角度は20度から上がる。45度くらいで離す",
   "instr.hurdles110": "走ってハードルの直前でジャンプ",
-  "instr.hammer": "走るボタンで回転開始。ボールが前で赤くなったら投げるボタンを押す。回るほど遠くへ飛ぶ",
-  "instr.highjump": "走るを一度押せば自動で助走。ゾーン内でジャンプ、押し続けて角度を決める。75度くらいが最適",
+  "instr.hammer": "走るを一度押して回転開始。ボールが赤い間（セクター方向）に投げるを押し、押し続けて角度を決める。45度が最適。回るほど遠くへ飛ぶ",
+  "instr.highjump": "走るを一度押せば自動で助走。バーの近くでジャンプ。角度は90度から始まり、ジャンプを押し続けると下がる。空中で走るを連打すると高く跳べる",
   "instr.swimming": "走るボタンを交互に押して泳ぎ、息継ぎ!が出たらジャンプボタンを押す",
   "instr.skeet": "走る1で左の銃、走る2で右の銃を撃つ。クレーが照準を横切る時に撃て",
   "instr.longhorse": "走るを一度押せば自動で助走。踏切板でジャンプ、跳馬でもう一度、空中で走るでひねり、着地前に押す",
@@ -164,5 +164,12 @@
   "stadium.ad_cup": "ベクトルカップ",
   "crt.button": "CRT",
   "crt.tooltip": "CRTの走査線",
-  "credit.by": "デザイン・開発: {0}"
+  "credit.by": "デザイン・開発: {0}",
+  "dev.title": "開発メニュー",
+  "dev.round": "ラウンド",
+  "dev.players": "人数",
+  "dev.state": "ライブ状態",
+  "dev.records": "記録をリセット",
+  "dev.records_done": "記録をリセットしました",
+  "dev.offline_only": "オンライン対戦を終了すると種目へ移動できます"
 }

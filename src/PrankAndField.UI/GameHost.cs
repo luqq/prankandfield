@@ -93,6 +93,15 @@ public sealed class GameHost
     /// <summary>The local record board; online matches play on a fresh board that is never persisted.</summary>
     public string RecordsJson => _localGame.Records.ToJson();
 
+    private bool _saveRecordsPending;
+
+    /// <summary>Developer menu: puts the local record board back to its defaults and has the host persist it.</summary>
+    public void ResetRecords()
+    {
+        _localGame.Records.ResetToDefaults();
+        _saveRecordsPending = true;
+    }
+
     public string AudioCatalogJson => AudioCatalog.ToJson();
 
     public string VoicePhrasesJson => AudioCatalog.VoicePhrasesJson(Game.Localizer);
@@ -127,8 +136,9 @@ public sealed class GameHost
         var dl = _renderer.Render(Game);
         var events = _sequencer.Take();
         // Only the local board is persisted; an online match's board is discarded with it.
-        bool saveRecords = Game.RecordsDirty && ReferenceEquals(Game, _localGame);
+        bool saveRecords = (Game.RecordsDirty || _saveRecordsPending) && ReferenceEquals(Game, _localGame);
         if (Game.RecordsDirty) Game.MarkRecordsSaved();
+        if (saveRecords) _saveRecordsPending = false;
         if (saveRecords)
         {
             var withSave = new (double, double, double)[events.Length + 1];
@@ -212,6 +222,8 @@ public sealed class GameHost
                     snapshot["heading"] = Core.Events.HammerSimulation.WrapDeg(hm.HammerHeading);
                     snapshot["inArc"] = hm.InReleaseArc;
                     snapshot["inFront"] = hm.InFrontHalf;
+                    snapshot["angle"] = Math.Round(hm.State == Core.Events.HammerState.Aiming ? hm.Angle : hm.ReleaseAngle, 1);
+                    snapshot["throwHeading"] = Math.Round(hm.ThrowHeading, 1);
                     break;
                 case Core.Events.HighJumpSimulation hj:
                     snapshot["phase"] = hj.Phase.ToString();
@@ -222,6 +234,8 @@ public sealed class GameHost
                     snapshot["zone"] = new[] { Rules.HighJumpZoneFar, Rules.HighJumpZoneNear };
                     snapshot["takeoff"] = Math.Round(hj.TakeoffX, 2);
                     snapshot["peak"] = Math.Round(hj.PeakHeight, 2);
+                    snapshot["angle"] = Math.Round(hj.Angle, 1);
+                    snapshot["clearance"] = Math.Round(hj.ClearanceHeight, 2);
                     break;
                 case Core.Events.SkeetSimulation sk:
                     snapshot["phase"] = sk.Phase.ToString();

@@ -250,7 +250,7 @@ public sealed class FxDirector
                 Footfalls(hj.CurrentAthlete, 0, fx);
                 if (Changed((int)hj.State))
                 {
-                    if (hj.State == HighJumpState.Rising) fx.Dust(0, hj.CurrentAthlete.X, 5);
+                    if (hj.State == HighJumpState.Airborne) fx.Dust(0, hj.CurrentAthlete.X, 5);
                     if (hj.State is HighJumpState.Landed or HighJumpState.Missed) fx.Splash(0, Math.Max(0.4, hj.CurrentAthlete.X), 10, Palette.MatSpray, 0.6);
                 }
                 break;

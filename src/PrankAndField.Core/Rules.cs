@@ -149,8 +149,11 @@ public static class Rules
 
     // --- Hammer -----------------------------------------------------------------------------
     public const int HammerMaxSpins = 10;
-    public const double HammerReleaseArc = 45;         // degrees either side of straight ahead: the ball glows red here (full distance)
-    public const double HammerFoulArc = 90;            // beyond this (ball behind the thrower) the release is a foul
+    public const double HammerSectorArc = 50;          // degrees either side of straight ahead: the sector (the ball glows red here)
+    public const double HammerFoulArc = 100;           // beyond this the ball is behind the thrower: the press itself is a foul
+    public const double HammerAngleRate = 90;          // degrees per second while THROW is held: 45 takes half a second
+    public const double HammerAngleMax = 80;           // the meter stops here and the hammer goes by itself
+    public const double HammerBestAngle = 45;          // "45 is the optimum angle" (Konami's instructions)
 
     /// <summary>
     /// Spin speed in revolutions per second after the given (fractional) number of turns. It grows continuously
@@ -164,78 +167,48 @@ public static class Rules
     }
 
     /// <summary>
-    /// Distance of a release straight down the sector after the given (fractional) number of turns. There is no
-    /// launch angle to set: every turn adds 8.5 m, so five turns reach the round-1 standard and seven the round-4 one.
+    /// Distance of a 45-degree throw after the given (fractional) number of turns: every turn adds 8.5 m, so five
+    /// turns reach the round-1 standard and seven the round-4 one. The direction inside the sector costs nothing.
     /// </summary>
     public static double HammerDistance(double revolutions, double luck) =>
         Math.Max(5.0, (30 + 8.5 * Math.Max(0, revolutions)) * luck);
 
-    /// <summary>Penalty for releasing off-centre: 1 straight ahead, about 0.65 at the edge of the front half.</summary>
-    public static double HammerDirectionFactor(double headingOffCentreDeg)
-    {
-        double h = Math.Min(HammerFoulArc, Math.Abs(headingOffCentreDeg)) / HammerFoulArc;
-        return 1 - 0.35 * h * h;
-    }
+    /// <summary>
+    /// Share of the distance kept at this throwing angle: the range of a projectile, 1 at 45 degrees, about 0.94
+    /// ten degrees either side, 0.34 for a flat ten-degree throw (a bare tap of the button).
+    /// </summary>
+    public static double HammerAngleFactor(double angleDeg) =>
+        Math.Max(0.1, Math.Sin(2 * Math.Clamp(angleDeg, 0, 90) * Math.PI / 180.0));
 
     // --- High jump --------------------------------------------------------------------------
-    // One RUN press and the jumper runs up on his own at a fixed speed (Track & Field, 1983); he takes
-    // off inside a zone painted on the apron, holds the button to set the angle and clears a bar that
-    // rises after every valid jump. The bar plane is x = 0.
+    // Track & Field (1983): one RUN press and the jumper runs up on his own at a fixed speed; JUMP takes him
+    // off straight up with the angle meter at 90, holding JUMP lowers the angle (at any time in the air, about a
+    // degree per frame) and RUN presses in the air add speed. The bar plane is x = 0.
     public const double HighJumpApproachStart = -18.0;  // metres before the bar where the run-up starts
-    public const double HighJumpRunSpeed = 1000;        // cm/s of the automatic run-up: at the best angle on the line it clears up to 2.53, so round 4's last bar (2.48) keeps a few frames of margin
-    public const double HighJumpZoneFar = -1.9;         // take-off zone painted on the apron: from here...
-    public const double HighJumpZoneNear = -0.4;        // ...to here (a late take-off past it still counts, with less lift)
+    public const double HighJumpRunSpeed = 1000;        // cm/s of the automatic run-up, and the power of the jump before any RUN press in the air
+    public const double HighJumpZoneFar = -2.1;         // take-off zone painted on the apron: from here...
+    public const double HighJumpZoneNear = -0.8;        // ...to here; nearer the bar there is hardly room to get over it
+    public const double HighJumpZoneBest = -1.4;        // the white line: taking off here and holding JUMP all the way clears the most
     public const double HighJumpCrashX = -0.15;         // still on the ground here: he runs into the uprights
-    public const double HighJumpZoneBest = -1.15;       // the white line in the middle: full lift
-    public const double HighJumpZonePenalty = 0.06;     // share of the lift lost at the edges of the zone
-    public const double HighJumpEarlyFalloff = 0.5;     // extra share lost per (0.5 m)^2 of take-off before the zone
-    public const double HighJumpAngleStart = 30;        // the meter starts here: nobody takes off flat
-    public const double HighJumpAngleRate = 110;        // degrees per second while holding, like the long jump
-    public const double HighJumpBestAngle = 68;         // centre of the lift curve (with the sine the optimum is ~75)
-    public const double HighJumpAngleTolerance = 55;    // degrees from the best angle at which the lift would be gone
+    public const double HighJumpFallOnBarX = -0.3;      // coming down short of the bar but this close knocks it off
+    public const double HighJumpMatEnd = 1.9;           // he never slides past the far edge of the mat
+    public const double HighJumpAngleStart = 90;        // the meter starts here: a bare tap of JUMP goes straight up
+    public const double HighJumpAngleMin = 20;          // ...and stops here however long the button is held
+    public const double HighJumpAngleRate = 60;         // degrees per second while JUMP is held (the arcade's degree per frame)
+    public const double HighJumpAirBoost = 30;          // cm/s added by every RUN press in the air
+    public const double HighJumpMaxSpeed = 1240;        // cm/s: eight presses' worth
+    public const double HighJumpForward = 1.5;          // forward metres per second for each m/s of drive at angle 0
     public const double HighJumpHipHeight = 1.1;        // body centre above the ground when leaving it
     public const double HighJumpBodySag = 0.25;         // how far the draped limbs hang under the body centre over the bar
     public const double HighJumpBarStep = 0.04;         // the bar rises this much after every valid jump
-    public const double HighJumpMinFlight = 0.55;       // seconds: even a hopeless hop takes this long to watch
 
-    /// <summary>Take-off speed (m/s) a run-up at <paramref name="runSpeedMps"/> converts into: 8 m/s -> 5.8, 10 m/s -> 6.1.</summary>
-    public static double HighJumpTakeoffSpeed(double runSpeedMps) => 4.6 + 0.145 * runSpeedMps;
+    /// <summary>
+    /// Drive of the jump in m/s for the speed on the bar: the upward speed is this times the sine of the angle
+    /// (minus gravity), the forward speed <see cref="HighJumpForward"/> times this times the cosine.
+    /// </summary>
+    public static double HighJumpDrive(double speedCm) => HighJumpDriveBase + 0.005 * (speedCm - HighJumpRunSpeed);
 
-    /// <summary>Share of the take-off speed that becomes lift at this angle: 1 at the best angle, 0.84 at 90 degrees.</summary>
-    public static double HighJumpEfficiency(double angleDeg)
-    {
-        double d = (angleDeg - HighJumpBestAngle) / HighJumpAngleTolerance;
-        return Math.Max(0.1, 1 - d * d);
-    }
-
-    /// <summary>Lift kept for a take-off at <paramref name="takeoffX"/>: 1 on the line, 0.94 at the edges of the zone, falling fast before it.</summary>
-    public static double HighJumpTakeoffFactor(double takeoffX)
-    {
-        double half = (HighJumpZoneNear - HighJumpZoneFar) / 2;
-        double d = (Math.Max(takeoffX, HighJumpZoneFar) - HighJumpZoneBest) / half;
-        double f = 1 - HighJumpZonePenalty * d * d;
-        if (takeoffX < HighJumpZoneFar)
-        {
-            double early = (HighJumpZoneFar - takeoffX) / 0.5;
-            f -= HighJumpEarlyFalloff * early * early;
-        }
-        return Math.Clamp(f, 0.05, 1);
-    }
-
-    /// <summary>Vertical take-off speed in m/s before the take-off position is accounted for.</summary>
-    public static double HighJumpVerticalSpeed(double runSpeedMps, double angleDeg) =>
-        HighJumpTakeoffSpeed(runSpeedMps) * HighJumpEfficiency(angleDeg) * Math.Sin(angleDeg * Math.PI / 180.0);
-
-    /// <summary>How far the body centre rises above <see cref="HighJumpHipHeight"/>, in metres.</summary>
-    public static double HighJumpRise(double runSpeedMps, double angleDeg, double takeoffX)
-    {
-        double vy = HighJumpVerticalSpeed(runSpeedMps, angleDeg);
-        return vy * vy / (2 * Ballistics.G) * HighJumpTakeoffFactor(takeoffX);
-    }
-
-    /// <summary>Highest point of the body centre for this jump.</summary>
-    public static double HighJumpPeak(double runSpeedMps, double angleDeg, double takeoffX) =>
-        HighJumpHipHeight + HighJumpRise(runSpeedMps, angleDeg, takeoffX);
+    public const double HighJumpDriveBase = 6.0;        // m/s at the run-up speed
 
     /// <summary>The bar stays up when the body centre passes it with <see cref="HighJumpBodySag"/> to spare.</summary>
     public static bool HighJumpClears(double bodyCentreAtBar, double barHeight) => bodyCentreAtBar - HighJumpBodySag >= barHeight - 1e-9;

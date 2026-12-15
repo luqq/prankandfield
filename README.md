@@ -4,7 +4,7 @@ A vector-graphics tribute to Konami's **Track & Field** (*Hyper Olympic*, 1983):
 mustachioed athletes, the red-framed scoreboard, the packed grandstand, independently scrolling lanes,
 the QUALIFY standards, the three-slot WORLD RECORD board with initials, the bird and the mole easter eggs,
 and short original chiptune jingles **sung by a robotic voice**. The title screen also offers a
-**Hyper Sports** mode (the 1984 sequel): swimming, skeet shooting, long horse, archery, triple jump and
+**Hyper Spoofs** mode (a tribute to the 1984 sequel, *Hyper Sports*): swimming, skeet shooting, long horse, archery, triple jump and
 weightlifting, played with the same engine, athletes, scoreboard and record board.
 
 Everything is .NET 10. The game logic, the vector engine and the audio definitions are separate
@@ -59,7 +59,7 @@ repository path, adds `.nojekyll` so the `_framework` folder is served, and copi
 
 The **ONLINE** button in the toolbar opens a room on the relay server (`src/PrankAndField.Server`) and shows a
 five-letter code and an invite link (`?sala=CODE`); the other player types the code or opens the link. Whoever
-creates the room picks the game, **Prank & Field** or **Hyper Sports** (the panel proposes the one highlighted on
+creates the room picks the game, **Prank & Field** or **Hyper Spoofs** (the panel proposes the one highlighted on
 the title menu), and the guest plays that one. Each browser is one player (both local control sets move your
 athlete) and both run the same simulation in lockstep. Online matches use their own record board and never
 touch the local one.
@@ -85,7 +85,7 @@ dotnet run --project src/PrankAndField.Web
 
 Touch buttons appear on coarse-pointer devices: START and JUMP / THROW on the left, and the two RUN buttons side by
 side on the right so one thumb can alternate them. On the title screen `↑`/`↓` (or the run buttons) walk the four
-entries of the menu: **Prank & Field** or **Hyper Sports**, each for 1 or 2 players. START (or player 2's START,
+entries of the menu: **Prank & Field** or **Hyper Spoofs**, each for 1 or 2 players. START (or player 2's START,
 which always picks 2 players) begins the credit in the highlighted mode; the record ticker at the bottom shows
 the records of that mode.
 
@@ -100,10 +100,10 @@ the browser (`localStorage` key `paf.crt`). It is purely cosmetic and costs noth
 | Long jump | Run, press JUMP before the board, hold to raise the angle (about 42-45 degrees is best). Past the board = FOUL. Take off within 3 cm of the board and a mole pays 1000. | 6.00 m |
 | Javelin | Run, press THROW before the line and keep it held: the thrower plants his feet and a dial climbs from 20 to 70 degrees at 75 degrees per second (45 comes a third of a second after the plant). Let go at 45 for the longest throw: five degrees off still gives 96 % of it, ten degrees 86 %, and either end of the dial about a third. If the dial reaches 70 the javelin leaves by itself, so holding too long costs distance but never the try. The run-up weighs a lot: a steady 7.5-8 taps a second clears 60 m when released near 45, and every later round needs about one more tap a second. The mark is measured from the line and fixed at the release. Past the line = FOUL. A fast run-up held to the top hits the bird. | 60.00 m |
 | 110 m hurdles | Run and press JUMP just before each hurdle. RUN does nothing while you are in the air and a jump costs a little speed (300 cm/s at take-off, 200 back on landing, as in the arcade), so build the pace on the ground between hurdles, where every press is worth more than in the dash. Clipping a hurdle (jumping a touch too early or too late) costs 300 cm/s; running into one drops you to 200 and a stumble. | 14.50 s |
-| Hammer | Press RUN once to spin; the turn accelerates smoothly and the athlete and the ball turn with it. Press THROW once when the ball glows red in front of you (over the red arc). Every turn adds distance: five turns reach the first standard, seven the last. Any release in the front half is legal but shorter off-centre; behind you is a foul. Ten turns make you dizzy. | 73.00 m |
-| High jump | Press RUN once and the athlete runs up by himself at a fixed speed, as in the 1983 arcade (tapping adds nothing). Press JUMP inside the zone painted before the bar (the white line is best), hold to raise the angle and release at about 75 degrees. The angle and the take-off spot decide the height; inside the zone the apex is always over the bar. The bar rises 4 cm after every clearance and stays after a miss; running into the uprights is a miss too. Clear only on the third try after two misses for the mole. | 2.30 m |
+| Hammer | As in the 1983 arcade ("press RUN and release, press THROW at proper position, hold to determine angle of throw"). Press RUN once: the spin accelerates by itself and every turn adds distance (five turns reach the first standard, seven the last; ten make you dizzy). Press THROW while the ball is red, pointing into the sector: that press fixes the direction. Keep it held and the angle climbs from 0 at 90 degrees per second; let go at 45 for the longest throw (ten degrees off still gives 94 %, a bare tap throws flat and short, and at 80 the hammer leaves by itself). The hammer flies where it was pointing: outside the sector lines it lands FOUL, and a press with the ball behind you is a foul on the spot. | 73.00 m |
+| High jump | As in the 1983 arcade ("push RUN and release, hit JUMP at proper position, change angle of jump by using JUMP button as often as you like"). Press RUN once and the athlete runs up by himself at a fixed speed. JUMP takes him off straight up with the angle meter at 90; while JUMP is held, at any moment of the flight, the meter counts down a degree per frame (to 20 at most) and the jump goes forwards instead of upwards. Tapping RUN in the air adds speed, and with it height (up to eight presses). The simple way: press JUMP inside the zone painted before the bar and keep it held. The expert way: take off nearer the bar and spend less angle, which goes higher, but too near and you come down on it. The bar rises 4 cm after every clearance and stays after a miss; running into the uprights is a miss too. Clear only on the third try after two misses for the mole. | 2.30 m |
 
-### Hyper Sports events (same engine, one round = the seven in this order)
+### Hyper Spoofs events (same engine, one round = the seven in this order)
 
 | Event | Technique | Qualify |
 |---|---|---|
@@ -117,8 +117,8 @@ the browser (`localStorage` key `paf.crt`). It is purely cosmetic and costs noth
 
 Later rounds raise the standards (`Rules.cs`). Every 100,000 points earns an extra chance. World records are
 credited to the three-letter name you enter at the start of the credit; the game never asks for initials again.
-The record board has one row per event of both modes; boards saved before Hyper Sports existed load fine and
-keep the Hyper Sports defaults.
+The record board has one row per event of both modes; boards saved before Hyper Spoofs existed load fine and
+keep the Hyper Spoofs defaults.
 
 ## Project notes
 
@@ -146,8 +146,21 @@ original compositions written for this tribute, not transcriptions of the arcade
 Enter the Konami code on the title screen (up, up, down, down, left, right, left, right, B, A; B is RUN 2 and
 A is RUN 1 or JUMP): pick any event with up/down, the round with left/right (the standards update live), and
 start it with JUMP. `Esc` (or Back) goes back. The menu lists the events of the mode highlighted on the title
-(Prank & Field or Hyper Sports) and keeps its player count. Handy to test a single event without playing the
+(Prank & Field or Hyper Spoofs) and keeps its player count. Handy to test a single event without playing the
 whole round. Using it locks online play until the page is reloaded.
+
+## Hidden developer menu
+
+Not shown anywhere in the interface, and reachable on a phone: **tap the yellow `PRANK & FIELD` name in the
+top bar seven times within three seconds** (clicks work too). The same gesture, or CLOSE, hides it again. It offers:
+
+- **Jump to any event** of both games, at the chosen round (1-4) and for 1 or 2 players, without the keyboard
+  the Konami code needs. Like the practice menu, it locks online play until the page is reloaded, and it is
+  disabled during an online match.
+- **LIVE STATE**: keeps the `paf.state()` snapshot on screen, in the top-left corner of the game, while playing.
+- **RESET RECORDS**: puts the local record board back to its defaults.
+- A diagnostics line: build id, frame rate, bridge kind, Web Audio state, number of speech voices the browser
+  reports (0 means the announcer cannot speak) and viewport size.
 
 ## Debug / practice helpers
 
@@ -156,7 +169,7 @@ From the browser console:
 ```js
 await paf.state()                 // simulation snapshot
 paf.jumpTo("hammer", 2)           // practice an event at a given round
-paf.jumpTo("archery", 1, 2)       // Hyper Sports events: swimming, skeet, longhorse, archery, triplejump, weightlifting, polevault
+paf.jumpTo("archery", 1, 2)       // Hyper Spoofs events: swimming, skeet, longhorse, archery, triplejump, weightlifting, polevault
 paf.setLanguage("ca-ES-valencia")
 ```
 
@@ -168,7 +181,7 @@ Layout, palette, standards and tricks were taken from the arcade attract screens
 [Museum of the Game](https://arcade-museum.com/Videogame/track-field) and the
 [TASVideos submission](https://tasvideos.org/5673S) (speed in cm/s, 1442 cm/s human maximum, hurdle penalties).
 Default world records are the real 1983 records, with the EEE/FFF/GGG placeholder initials of the original.
-The Hyper Sports events follow the 1984 sequel ([Wikipedia](https://en.wikipedia.org/wiki/Hyper_Sports)): two
+The Hyper Spoofs events follow the 1984 sequel, *Hyper Sports* ([Wikipedia](https://en.wikipedia.org/wiki/Hyper_Sports)): two
 fixed sights in the skeet, the breathing prompt in the pool, the push and the twists on the long horse, the
 bobbing archery target with wind, and the PRESS! prompt of the clean and jerk; their standards and records
 were tuned for this engine rather than copied from the arcade.

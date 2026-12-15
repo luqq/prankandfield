@@ -8,7 +8,7 @@
   "title.players_1": "1 PLAYER",
   "title.players_2": "2 PLAYERS",
   "mode.trackfield": "PRANK & FIELD",
-  "mode.hypersports": "HYPER SPORTS",
+  "mode.hypersports": "HYPER SPOOFS",
   "title.controls_p1": "P1  RUN: Z / X   JUMP-THROW: SPACE",
   "title.controls_p2": "P2  RUN: LEFT / RIGHT   JUMP-THROW: UP",
   "title.language": "LANGUAGE: {0}",
@@ -79,8 +79,8 @@
   "instr.longjump": "RUN, PRESS JUMP BEFORE THE BOARD, HOLD TO RAISE THE ANGLE",
   "instr.javelin": "RUN, PRESS THROW BEFORE THE LINE AND HOLD: THE ANGLE CLIMBS FROM 20, LET GO AT ABOUT 45 DEGREES",
   "instr.hurdles110": "RUN AND PRESS JUMP JUST BEFORE EACH HURDLE",
-  "instr.hammer": "PRESS RUN TO SPIN. PRESS THROW WHEN THE BALL GLOWS RED IN FRONT OF YOU. MORE TURNS, LONGER THROW",
-  "instr.highjump": "PRESS RUN ONCE TO START THE RUN-UP. PRESS JUMP INSIDE THE ZONE AND HOLD TO SET THE ANGLE: ABOUT 75 DEGREES IS BEST",
+  "instr.hammer": "PRESS RUN ONCE TO SPIN. PRESS THROW WHEN THE BALL IS RED, POINTING INTO THE SECTOR, AND HOLD IT TO SET THE ANGLE: 45 DEGREES IS BEST. MORE TURNS, LONGER THROW",
+  "instr.highjump": "PRESS RUN ONCE TO START THE RUN-UP. PRESS JUMP NEAR THE BAR: THE ANGLE STARTS AT 90 AND DROPS WHILE YOU HOLD JUMP. TAP RUN IN THE AIR FOR MORE HEIGHT",
   "instr.swimming": "ALTERNATE THE RUN BUTTONS TO STROKE. PRESS JUMP WHEN BREATHE! SHOWS",
   "instr.skeet": "RUN 1 FIRES THE LEFT GUN, RUN 2 THE RIGHT ONE. SHOOT WHEN A CLAY CROSSES A SIGHT",
   "instr.longhorse": "PRESS RUN ONCE TO START THE RUN-UP. PRESS JUMP AT THE BOARD, PRESS AGAIN ON THE HORSE, TAP RUN TO TWIST, PRESS TO LAND",
@@ -164,5 +164,12 @@
   "stadium.ad_cup": "VECTOR CUP",
   "crt.button": "CRT",
   "crt.tooltip": "CRT scanlines",
-  "credit.by": "Designed and developed by {0}"
+  "credit.by": "Designed and developed by {0}",
+  "dev.title": "DEVELOPER MENU",
+  "dev.round": "ROUND",
+  "dev.players": "PLAYERS",
+  "dev.state": "LIVE STATE",
+  "dev.records": "RESET RECORDS",
+  "dev.records_done": "RECORDS RESET",
+  "dev.offline_only": "LEAVE THE ONLINE MATCH TO JUMP TO AN EVENT"
 }

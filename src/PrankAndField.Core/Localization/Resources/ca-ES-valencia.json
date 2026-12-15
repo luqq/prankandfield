@@ -8,7 +8,7 @@
   "title.players_1": "1 JUGADOR",
   "title.players_2": "2 JUGADORS",
   "mode.trackfield": "PRANK & FIELD",
-  "mode.hypersports": "HYPER SPORTS",
+  "mode.hypersports": "HYPER SPOOFS",
   "title.controls_p1": "J1  CÓRRER: Z / X   BOTAR-LLANÇAR: ESPAI",
   "title.controls_p2": "J2  CÓRRER: ESQ / DRETA   BOTAR-LLANÇAR: AMUNT",
   "title.language": "IDIOMA: {0}",
@@ -79,8 +79,8 @@
   "instr.longjump": "CORREU, PREMEU BOTAR ABANS DE LA TAULA, MANTINGUEU PER A PUJAR L'ANGLE",
   "instr.javelin": "CORREU, PREMEU LLANÇAR ABANS DE LA LÍNIA I MANTENIU: L'ANGLE PUJA DES DE 20, SOLTEU CAP ALS 45 GRAUS",
   "instr.hurdles110": "CORREU I PREMEU BOTAR JUST ABANS DE CADA TANCA",
-  "instr.hammer": "PREMEU CÓRRER PER A GIRAR. PREMEU LLANÇAR QUAN LA BOLA ESTIGA ROJA DAVANT. MÉS VOLTES, MÉS LLUNY",
-  "instr.highjump": "PREMEU CÓRRER UNA VEGADA: LA CARRERA ÉS AUTOMÀTICA. PREMEU BOTAR DINS DE LA ZONA I MANTINGUEU PER A FIXAR L'ANGLE: UNS 75 GRAUS ÉS EL MILLOR",
+  "instr.hammer": "PREMEU CÓRRER UNA VEGADA PER A GIRAR. PREMEU LLANÇAR QUAN LA BOLA ESTIGA ROJA, APUNTANT AL SECTOR, I MANTINGUEU PER A FIXAR L'ANGLE: 45 GRAUS ÉS EL MILLOR. MÉS VOLTES, MÉS LLUNY",
+  "instr.highjump": "PREMEU CÓRRER UNA VEGADA: LA CARRERA ÉS AUTOMÀTICA. PREMEU BOTAR PROP DEL LLISTÓ: L'ANGLE COMENÇA EN 90 I BAIXA MENTRE MANTENIU BOTAR. PREMEU CÓRRER EN L'AIRE PER A PUJAR MÉS",
   "instr.swimming": "ALTERNEU ELS BOTONS DE CÓRRER PER A NADAR. PREMEU BOTAR QUAN ISCA RESPIRA!",
   "instr.skeet": "CÓRRER 1 DISPARA L'ESCOPETA ESQUERRA, CÓRRER 2 LA DRETA. DISPAREU QUAN EL PLAT CREUE UNA MIRA",
   "instr.longhorse": "PREMEU CÓRRER UNA VEGADA: LA CARRERA ÉS AUTOMÀTICA. PREMEU BOTAR AL TRAMPOLÍ, DE NOU SOBRE EL POLTRE, POLSEU CÓRRER PER A GIRAR I BOTAR PER A CAURE",
@@ -164,5 +164,12 @@
   "stadium.ad_cup": "COPA VECTOR",
   "crt.button": "CRT",
   "crt.tooltip": "Línies d'escombratge CRT",
-  "credit.by": "Dissenyat i desenvolupat per {0}"
+  "credit.by": "Dissenyat i desenvolupat per {0}",
+  "dev.title": "MENÚ DE DESENVOLUPAMENT",
+  "dev.round": "RONDA",
+  "dev.players": "JUGADORS",
+  "dev.state": "ESTAT EN VIU",
+  "dev.records": "ESBORRAR RÈCORDS",
+  "dev.records_done": "RÈCORDS ESBORRATS",
+  "dev.offline_only": "IX DE LA PARTIDA ONLINE PER A SALTAR A UNA PROVA"
 }

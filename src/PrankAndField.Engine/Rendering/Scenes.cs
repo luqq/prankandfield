@@ -106,7 +106,7 @@ public static class Scenes
         dl.FillRect(40, 27, Screen.Width - 80, 1, Palette.HudCyan);
         PixelFont.Draw(dl, Screen.Width / 2, 30, loc["game.copyright"], Palette.HudCyan, 0.6, TextAlign.Center);
 
-        // menu: two columns (PRANK & FIELD / HYPER SPORTS), 1 or 2 players in each
+        // menu: two columns (PRANK & FIELD / HYPER SPOOFS), 1 or 2 players in each
         for (int col = 0; col < 2; col++)
         {
             var mode = col == 0 ? GameMode.TrackAndField : GameMode.HyperSports;
