@@ -2,7 +2,7 @@ namespace PrankAndField.Core;
 
 /// <summary>
 /// Every event of the two games: the six of Track &amp; Field (1983) in the original order, followed by the
-/// six of Hyper Sports (1984). The numeric values are persisted in the record board, so they never change.
+/// seven of Hyper Sports (1984). The numeric values are persisted in the record board, so they never change.
 /// </summary>
 public enum EventKind
 {
@@ -21,6 +21,7 @@ public enum EventKind
     Archery = 9,
     TripleJump = 10,
     Weightlifting = 11,
+    PoleVault = 12,
 }
 
 /// <summary>How a mark is measured and shown.</summary>
@@ -40,7 +41,7 @@ public enum MarkUnit
     Kilograms,
 }
 
-/// <summary>The two games that share the engine: each has its own six events, standards and record rows.</summary>
+/// <summary>The two games that share the engine: each has its own events, standards and record rows.</summary>
 public enum GameMode
 {
     TrackAndField = 0,
@@ -61,6 +62,7 @@ public static class GameModeExtensions
     [
         EventKind.Swimming100m, EventKind.SkeetShooting, EventKind.LongHorse,
         EventKind.Archery, EventKind.TripleJump, EventKind.Weightlifting,
+        EventKind.PoleVault,
     ];
 
     /// <summary>The events of the game, in the order they are played.</summary>
@@ -84,7 +86,7 @@ public static class EventKindExtensions
     public static MarkUnit Unit(this EventKind kind) => kind switch
     {
         EventKind.Dash100m or EventKind.Hurdles110m or EventKind.Swimming100m => MarkUnit.Seconds,
-        EventKind.LongJump or EventKind.JavelinThrow or EventKind.HammerThrow or EventKind.HighJump or EventKind.TripleJump => MarkUnit.Metres,
+        EventKind.LongJump or EventKind.JavelinThrow or EventKind.HammerThrow or EventKind.HighJump or EventKind.TripleJump or EventKind.PoleVault => MarkUnit.Metres,
         EventKind.LongHorse => MarkUnit.Score,
         EventKind.Archery => MarkUnit.Points,
         EventKind.SkeetShooting => MarkUnit.Hits,
@@ -103,7 +105,7 @@ public static class EventKindExtensions
 
     /// <summary>Events with three tries per player, played in turns (the field events and the Hyper Sports apparatus).</summary>
     public static bool IsField(this EventKind kind) => kind is EventKind.LongJump or EventKind.JavelinThrow or EventKind.HammerThrow
-        or EventKind.HighJump or EventKind.LongHorse or EventKind.TripleJump or EventKind.Weightlifting;
+        or EventKind.HighJump or EventKind.LongHorse or EventKind.TripleJump or EventKind.Weightlifting or EventKind.PoleVault;
 
     /// <summary>Whole-number marks (hits, points) are shown without decimals.</summary>
     public static bool IsWholeNumber(this EventKind kind) => kind.Unit() is MarkUnit.Points or MarkUnit.Hits or MarkUnit.Kilograms;
@@ -137,6 +139,7 @@ public static class EventKindExtensions
         EventKind.Archery => "event.archery",
         EventKind.TripleJump => "event.triplejump",
         EventKind.Weightlifting => "event.weightlifting",
+        EventKind.PoleVault => "event.polevault",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

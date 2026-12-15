@@ -27,6 +27,8 @@ public sealed class SwimmingSimulation : RaceSimulation
 
     protected override double CpuAcceleration => Rules.SwimCpuAcceleration;
 
+    protected override int TieBonusPoints => Rules.SwimTieBonus;
+
     /// <summary>True while the BREATHE prompt is up for the player.</summary>
     public bool BreathPrompt(int playerIndex) => _breathWindow[playerIndex] > 0;
 

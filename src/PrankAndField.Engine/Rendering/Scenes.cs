@@ -258,6 +258,14 @@ public static class Scenes
                 dl.FillRect(x + 22, groundY - 22, 5, 1.4, Palette.FlagRed);
                 dl.FillPolygon(Palette.Mat, new Vec2(x + 16, groundY - 10), new Vec2(x + 44, groundY - 10), new Vec2(x + 46, groundY), new Vec2(x + 14, groundY));
                 break;
+            case EventKind.PoleVault:
+                dl.FillRect(x + 22, groundY - 33, 1.6, 33, Palette.Upright);
+                dl.FillRect(x + 22, groundY - 29, 26, 1.4, Palette.Bar);
+                dl.FillRect(x + 30, groundY - 29, 5, 1.4, Palette.FlagRed);
+                dl.FillPolygon(Palette.Mat, new Vec2(x + 24, groundY - 9), new Vec2(x + 50, groundY - 9), new Vec2(x + 52, groundY), new Vec2(x + 22, groundY));
+                dl.FillRect(x + 15, groundY - 1.5, 6, 1.5, Palette.LightGrey);
+                dl.Line(x + 18, groundY - 1, x - 3, groundY - 26, 1.2, Palette.Javelin);
+                break;
             case EventKind.LongJump:
                 dl.FillPolygon(Palette.Sand, new Vec2(x + 12, groundY - 6), new Vec2(x + 46, groundY - 6), new Vec2(x + 50, groundY + 2), new Vec2(x + 8, groundY + 2));
                 dl.FillRect(x + 6, groundY - 6, 2.5, 8, Palette.Board);
@@ -292,6 +300,7 @@ public static class Scenes
             EventKind.LongHorse => Pose.Handstand,
             EventKind.TripleJump => Pose.Fly,
             EventKind.Weightlifting => Pose.Lift,
+            EventKind.PoleVault => Pose.Lift,
             _ => Pose.Run,
         };
         a.AnimPhase = (time * 2) % 1;

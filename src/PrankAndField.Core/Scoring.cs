@@ -20,6 +20,7 @@ public static class Scoring
             EventKind.Archery => mark * 120,
             EventKind.TripleJump => mark * 300,
             EventKind.Weightlifting => mark * 30,
+            EventKind.PoleVault => mark * 800,
             _ => 0,
         };
         return Math.Max(0, (long)Math.Round(points / 10.0) * 10);

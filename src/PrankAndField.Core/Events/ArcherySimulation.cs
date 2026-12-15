@@ -12,7 +12,8 @@ public readonly record struct StuckArrow(double Offset, int Points);
 
 /// <summary>
 /// Archery. The target slides up and down at the far end of the range; hold JUMP/THROW to raise the bow,
-/// release to shoot. The wind lifts or drops the arrow. Six arrows, ten points for the centre.
+/// release to shoot. The elevation on screen climbs from 0.0 and about 5.0 is the ideal, like the arcade; the
+/// wind (0 to 7, up or down) lifts or drops the arrow. Six arrows, ten points for the centre ("NICE").
 /// </summary>
 public sealed class ArcherySimulation : TurnEventSimulation
 {
@@ -35,7 +36,17 @@ public sealed class ArcherySimulation : TurnEventSimulation
     public int ArrowIndex { get; private set; }
     public int Points { get; private set; }
     public int LastPoints { get; private set; }
+    /// <summary>Lift of the wind in units of <see cref="Rules.ArcheryWindLift"/>, -1 (full down) to 1 (full up).</summary>
     public double Wind { get; private set; }
+
+    /// <summary>The wind as the arcade shows it: -7 (down) to 7 (up).</summary>
+    public int WindLevel { get; private set; }
+
+    /// <summary>True while a bullseye is on screen: the arcade's "NICE".</summary>
+    public bool Nice => State == ArcheryState.Scored && LastPoints == 10;
+
+    /// <summary>Tilt of the bow in degrees: the real launch angle for the elevation in <see cref="EventSimulation.Angle"/>.</summary>
+    public double BowAngle => _holding ? Rules.ArcheryLaunchAngle(Angle) : 0;
     public double TargetY { get; private set; } = Rules.ArcheryTargetCentre;
     public double ArrowX { get; private set; }
     public double ArrowY { get; private set; }
@@ -71,7 +82,8 @@ public sealed class ArcherySimulation : TurnEventSimulation
 
     private void NewArrow()
     {
-        Wind = Math.Round(Rng.Range(-1, 1), 1);
+        WindLevel = Rng.Next(2 * Rules.ArcheryMaxWind + 1) - Rules.ArcheryMaxWind;
+        Wind = WindLevel / (double)Rules.ArcheryMaxWind;
         Angle = 0;
         ShowAngle = false;
         _holding = false;
@@ -145,12 +157,12 @@ public sealed class ArcherySimulation : TurnEventSimulation
 
     private void Shoot()
     {
-        _launchAngle = Angle;
+        _launchAngle = Rules.ArcheryLaunchAngle(Angle);
         State = ArcheryState.Flight;
         _time = 0;
         ArrowX = 0;
         ArrowY = Rules.ArcheryBowHeight;
-        ArrowAngle = Angle;
+        ArrowAngle = _launchAngle;
         ShowAngle = false;
         Cue(AudioCue.SfxBow);
     }
@@ -195,6 +207,7 @@ public sealed class ArcherySimulation : TurnEventSimulation
         h.Add(Points);
         h.Add(_tens);
         h.Add(Wind);
+        h.Add(WindLevel);
         h.Add(_targetPhase);
         h.Add(_time);
         h.Add(_launchAngle);

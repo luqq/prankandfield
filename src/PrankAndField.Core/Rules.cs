@@ -37,8 +37,9 @@ public static class Rules
         [14, 16, 17, 18],             // skeet shooting (hits out of 20)
         [8.50, 9.00, 9.30, 9.60],     // long horse (score out of 10)
         [30, 38, 44, 50],             // archery (points, six arrows of up to 10)
-        [12.50, 13.50, 14.50, 15.50], // triple jump (metres)
-        [150, 170, 185, 200],         // weightlifting (kilograms)
+        [12.00, 14.50, 15.50, 16.00], // triple jump (metres; the arcade asks 12.00, 14.50 and 15.50)
+        [150, 165, 180, 190],         // weightlifting (kilograms; the arcade asks 150, 165 and 180)
+        [5.65, 5.80, 5.86, 5.90],     // pole vault (metres)
     ];
 
     public static double QualifyingMark(EventKind kind, int round)
@@ -102,8 +103,10 @@ public static class Rules
     public const double MoleZone = 0.03;               // take-off within 3 cm of the board = mole bonus
     public const double AngleRateUp = 110;             // degrees per second while holding
 
+    public const double LongJumpBestAngle = 42;        // the arcade's best take-off angle (the plain parabola would say 45)
+
     public static double LongJumpDistance(double speedMps, double angleDeg) =>
-        Math.Max(0.5, 0.5 * Ballistics.Range(speedMps, angleDeg) + 2.0); // 9 m/s at 45 degrees ~ 6.1 m, 11.8 m/s ~ 9.0 m
+        Math.Max(0.5, 0.5 * Ballistics.Range(speedMps, angleDeg + (45 - LongJumpBestAngle)) + 2.0); // 9 m/s at 42 degrees ~ 6.1 m, 11.8 m/s ~ 9.0 m
 
     // --- Javelin ----------------------------------------------------------------------------
     // The thrower runs up, presses THROW before the line to plant his feet and keeps it held: a dial climbs
@@ -228,6 +231,7 @@ public static class Rules
     public const double SwimChokeFactor = 0.45;        // speed kept when a breath is missed
     public const double SwimChokeLock = 0.5;           // seconds without strokes after choking
     public const double SwimWastedBreathFactor = 0.85; // speed kept when breathing with no prompt
+    public const int SwimTieBonus = 3000;              // a dead heat with the other lane (the arcade's 3000-point surprise)
 
     // --- Skeet shooting ---------------------------------------------------------------------
     // The field is drawn with a fixed camera: x in metres from the left edge, y in metres above the ground.
@@ -243,7 +247,19 @@ public static class Rules
     public const double SkeetLaunchHeight = 1.0;
     public const double SkeetTargetSpeedX = 5.0;       // m/s, towards the far side
     public const double SkeetTargetSpeedY = 5.6;       // m/s upwards at launch: the apex is at the sight
-    public const double SkeetHitRadius = 0.62;         // metres around the sight where a shot connects
+    public const double SkeetHitRadius = 0.62;         // metres around the sight where a shot connects (with no streak)
+    // Hyper Sports: every consecutive hit enlarges the sights and speeds the clays up; a miss resets both.
+    public const int SkeetStreakSteps = 8;             // hits in a row after which the sight and the pace stop growing
+    public const double SkeetSightGrowth = 0.04;       // metres of radius per consecutive hit (0.62 -> 0.94)
+    public const double SkeetSpeedGrowth = 0.05;       // share of pace per consecutive hit (x1 -> x1.4); the bigger sight more than pays for it
+    public const int SkeetPerfectBonus = 3000;         // the bonus bird after twenty hits out of twenty
+    public const double SkeetBonusBirdSpeed = 1.4;
+    public const double SkeetBonusBirdDelay = 0.8;     // seconds after the last clay before the bird leaves
+
+    public static double SkeetSightRadius(int streak) => SkeetHitRadius + SkeetSightGrowth * Math.Clamp(streak, 0, SkeetStreakSteps);
+
+    /// <summary>Pace of a clay released with this streak: it flies the same arc through the sight, only faster.</summary>
+    public static double SkeetClaySpeed(int streak) => 1 + SkeetSpeedGrowth * Math.Clamp(streak, 0, SkeetStreakSteps);
     public const double SkeetFirstLaunch = 1.2;        // seconds before the first target
     public const double SkeetLaunchIntervalStart = 1.7;
     public const double SkeetLaunchIntervalEnd = 1.05;
@@ -302,8 +318,17 @@ public static class Rules
     public const double ArcheryRing = 0.11;            // width of each of the ten rings (10 = centre)
     public const double ArcheryBowHeight = 1.3;        // release height
     public const double ArrowSpeed = 14.0;             // units per second
-    public const double ArcheryAngleRate = 70;         // degrees per second while holding
-    public const double ArcheryMaxAngle = 45;
+    // The elevation on screen is the arcade's: it climbs from 0.0 while the button is held and about 5.0 puts the
+    // arrow on the middle of the target's travel. The bow itself is tilted ArcheryLaunchAngle(elevation) degrees.
+    public const double ArcheryAngleRate = 20;         // degrees of elevation per second while holding (1/3 a frame): 5.0 comes after a quarter of a second
+    public const double ArcheryMaxAngle = 10;          // the arrow leaves by itself up here (over the target)
+    public const double ArcheryIdealAngle = 5.0;       // elevation that hits the centre of the target at mid height with no wind
+    public const double ArcheryLaunchBase = 6;         // degrees of the bow at elevation 0: the arrow falls short
+    public const double ArcheryLaunchPerDegree = 2.2;  // degrees of the bow per degree of elevation
+    public const int ArcheryMaxWind = 7;               // the wind is shown as 0-7 with its direction
+
+    /// <summary>Real launch angle of the arrow for the elevation shown on screen.</summary>
+    public static double ArcheryLaunchAngle(double elevation) => ArcheryLaunchBase + ArcheryLaunchPerDegree * elevation;
     public const double ArcheryWindLift = 0.5;         // metres of lift (or drop) at the target per unit of wind
     public const double ArcheryTimeout = 8.0;          // seconds before an arrow is shot by itself
     public const int ArcheryBullseyeStreak = 3;        // three tens in a row pay a bonus
@@ -325,16 +350,45 @@ public static class Rules
     public const double TripleJumpLateSpeedKept = 0.7; // speed kept when the press comes too late
     public const double TripleJumpLateAngle = 10;
 
+    // As in the arcade the three phases want rising angles: the hop is at its longest near 35 degrees, the
+    // step near 41 and the jump at 45. Hitting the three (within a degree) also calls the hidden visitor.
+    public const double TripleJumpHopAngle = 35;
+    public const double TripleJumpStepAngle = 41;
+    public const double TripleJumpJumpAngle = 45;
+    public const double TripleJumpSecretTolerance = 1.0;
+    public const int TripleJumpSecretPoints = 3000;
+
+    /// <summary>Best take-off angle of a phase (0 = hop, 1 = step, 2 = jump).</summary>
+    public static double TripleJumpBestAngle(int phase) => phase switch
+    {
+        0 => TripleJumpHopAngle,
+        1 => TripleJumpStepAngle,
+        _ => TripleJumpJumpAngle,
+    };
+
+    /// <summary>
+    /// Share of the phase's full range kept at an angle: 1 at the phase's best angle, falling like a sine on
+    /// both sides down to 0 at 0 and 90 degrees (for a best angle of 45 this is exactly sin 2a).
+    /// </summary>
+    public static double TripleJumpAngleFactor(int phase, double angleDeg)
+    {
+        double best = TripleJumpBestAngle(phase);
+        double a = Math.Clamp(angleDeg, 0, 90);
+        double quarter = a <= best ? a / best : 1 + (a - best) / (90 - best);
+        return Math.Sin(quarter * Math.PI / 2);
+    }
+
     /// <summary>Length of one phase (0 = hop, 1 = step, 2 = jump) for a take-off speed and angle.</summary>
     public static double TripleJumpPhaseDistance(int phase, double speedMps, double angleDeg)
     {
-        double r = Ballistics.Range(speedMps, angleDeg);
+        double r = speedMps * speedMps / Ballistics.G * TripleJumpAngleFactor(phase, angleDeg);
         return phase switch
         {
-            // 11 m/s at 40 degrees: hop 6.1 m, step 4.4 m (speed x0.9), jump 5.2 m (x0.81) -> 15.7 m, about twice a long jump
-            0 => Math.Max(0.4, 0.40 * r + 1.2),
-            1 => Math.Max(0.4, 0.35 * r + 1.0),
-            _ => Math.Max(0.4, 0.50 * r + 1.2),
+            // 11 m/s at the best angles: hop 6.7 m, step 5.0 m (speed x0.9), jump 5.8 m (x0.81) -> 17.4 m. The fixed part
+            // of each phase is sized so the arcade standards (12.00, 14.50, 15.50) ask for about 8, 9.5 and 10 taps/s.
+            0 => Math.Max(0.4, 0.40 * r + 1.8),
+            1 => Math.Max(0.4, 0.35 * r + 1.5),
+            _ => Math.Max(0.4, 0.50 * r + 1.8),
         };
     }
 
@@ -346,12 +400,73 @@ public static class Rules
     public const double CleanDecay = 0.25;             // power lost per second
     public const double JerkDelay = 0.15;              // seconds after the clean before the PRESS prompt
     public const double JerkWindow = 0.7;              // seconds to press once prompted
-    public const double HoldSeconds = 2.5;             // seconds overhead before the lights
-    public const double HoldDrift = 0.6;               // random balance drift per second
-    public const double HoldInstability = 1.6;         // the tilt feeds on itself (inverted pendulum), per second
-    public const double HoldNudge = 0.3;               // balance correction per RUN press
-    public const double HoldLimit = 1.0;               // |balance| beyond this drops the bar
+    // The jerk follows the arcade: no balancing, just hammering. JUMP/THROW on the flash gives the bar a first
+    // shove (JerkDriveStart); every RUN press adds the clean's impulse and the weight pulls the drive down all
+    // the time. At JerkDriveTop the arms lock; while the drive stays above JerkOverheadFraction of it the
+    // judges' lights come on one by one, a third of HoldSeconds apart. Drive at zero = the bar falls.
+    // Taps per second just to keep the bar from sinking: 150 kg 5, 165 kg 6.1, 180 kg 7.2, 190 kg 8,
+    // 200 kg 8.7, 220 kg 10.2, 250 kg 12.4.
+    public const double HoldSeconds = 1.8;             // seconds overhead until the third light
+    public const double JerkDriveStart = 0.2;
+    public const double JerkDriveTop = 0.6;
+    public const double JerkOverheadFraction = 0.8;
+    public const double JerkTimeLimit = 8.0;           // seconds from the jerk to the third light before the arms give in
+    public const double WeightMax = 300;               // heaviest bar the lifter can ask for
+    public const double LiftedHoldSeconds = 0.8;       // the good lift is shown before the bar is let go
+    public const double BarFallSeconds = 0.35;         // overhead to the floor
+    public const double BarBonusWindow = 0.15;         // seconds around the bar hitting the floor for the both-RUN bonus
+    public const double BarBonusQuietAfter = 0.3;      // RUN presses later than this into the celebration (outside the window) spoil the bonus
+
+    /// <summary>Drive lost per second during the jerk: 0.45 at 150 kg, one more per 150 kg above that.</summary>
+    public static double JerkDecay(double kg) => 0.45 + Math.Max(0, kg - 150) / 150.0;
 
     /// <summary>Power needed to clean a bar: 1 at 150 kg, growing with the weight.</summary>
     public static double CleanPowerNeeded(double kg) => 1.0 + Math.Max(0, kg - 150) / 150.0;
+
+    // --- Pole vault ---------------------------------------------------------------------------
+    // The bar plane is at x = 0 and the box (the silver trap the pole goes into) just before it.
+    public const double PoleVaultApproachStart = -24.0; // metres before the bar where the run-up starts
+    public const double PoleVaultRunSpeed = 800;        // cm/s of the automatic run-up
+    public const double PoleVaultBoxX = -0.6;           // centre of the box
+    public const double PoleVaultBoxHalfWidth = 0.6;    // the tip must come down within this of the centre (about 9 frames of run-up)
+    public const double PoleVaultPerfectPlant = 0.07;   // within this of the centre the plant is perfect (one frame of run-up)
+    public const double PoleVaultPlantTime = 0.2;       // seconds the tip takes to come down while the button is held
+    public const double PoleVaultGripLength = 4.6;      // metres from the tip to the vaulter's top hand
+    public const double PoleVaultPoleLength = 5.0;
+    public const double PoleVaultCarryHandHeight = 1.2; // hands on the pole while running...
+    public const double PoleVaultPlantHandHeight = 2.1; // ...and stretched overhead at the plant
+    public const double PoleVaultCarryTipHeight = 2.6;  // the tip rides this high during the run-up
+    public const double PoleVaultCrashX = PoleVaultBoxX - 1.6; // still running here without a plant: foul
+    public const double PoleVaultTopTime = 0.85;        // seconds from the plant until the pole stands upright (90 degrees)
+    public const double PoleVaultHoldLimit = 0.30;      // held this long past the top he comes back down with the pole
+    public const double PoleVaultMaxHeight = 6.12;      // bar cleared by a perfect plant and a perfect release, before the taps
+    public const double PoleVaultPlantLoss = 0.30;      // metres lost with the tip at the edge of the box (quadratic)
+    public const double PoleVaultReleaseLoss = 43.2;    // metres lost per second^2 away from the top: 1.2 cm x frames^2
+    public const double PoleVaultTapBoost = 0.02;       // each RUN tap while still rising after letting go...
+    public const double PoleVaultTapCap = 0.10;         // ...up to this much
+    public const double PoleVaultRiseTime = 0.5;        // seconds from letting go to the top of the flight (over the bar)
+    public const double PoleVaultBarStep = 0.05;        // the bar rises this much after every clearance
+    public const double PoleVaultHipHeight = 1.1;       // body centre above the feet
+    public const double PoleVaultBodyClearance = 0.25;  // body centre over the bar at the top of a just-good-enough vault
+    public const double PoleVaultMatStart = 0.5;        // the landing mat: from here...
+    public const double PoleVaultMatEnd = 5.6;          // ...to here
+    public const double PoleVaultMatHeight = 0.9;
+    public const double PoleVaultLandingX = 2.6;        // where he comes down on the mat
+    public const int PoleVaultMoleBonusCap = 8000;      // 1000, 2000, 4000, 8000 for consecutive perfect vaults
+
+    /// <summary>Horizontal distance from the vaulter to the tip when it meets the ground with his arms overhead.</summary>
+    public static double PoleVaultReach => Math.Sqrt(PoleVaultGripLength * PoleVaultGripLength - PoleVaultPlantHandHeight * PoleVaultPlantHandHeight);
+
+    /// <summary>Angle of the pole with the ground at the plant, in degrees; it reaches 90 at <see cref="PoleVaultTopTime"/>.</summary>
+    public static double PoleVaultPlantAngle => Math.Asin(PoleVaultPlantHandHeight / PoleVaultGripLength) * 180.0 / Math.PI;
+
+    /// <summary>
+    /// Highest bar a vault clears before the taps: full height for a tip in the centre of the box let go
+    /// exactly at the top, less the further the plant (metres) and the release (seconds) were off.
+    /// </summary>
+    public static double PoleVaultHeight(double plantError, double releaseError)
+    {
+        double p = plantError / PoleVaultBoxHalfWidth;
+        return Math.Max(0, PoleVaultMaxHeight - PoleVaultPlantLoss * p * p - PoleVaultReleaseLoss * releaseError * releaseError);
+    }
 }

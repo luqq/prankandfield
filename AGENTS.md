@@ -11,7 +11,8 @@ navegador (Blazor WebAssembly, publicado en GitHub Pages) y en escritorio (Photi
 tiene **multijugador online 1 contra 1**: lockstep determinista por entradas a través de un servidor relay
 SignalR propio. Desde el 27/10/2026 el título ofrece además el modo **Hyper Spoofs** (homenaje a *Hyper Sports*, la secuela de 1984; en el código sigue
 siendo `GameMode.HyperSports` y `mode.hypersports`:
-natación, tiro al plato, potro, tiro con arco, triple salto y halterofilia) con el mismo motor, atletas,
+natación, tiro al plato, potro, tiro con arco, triple salto, halterofilia y, desde el 15/12/2026, salto con
+pértiga) con el mismo motor, atletas,
 marcador y tabla de récords; `Game.Mode` (`GameMode`) dice qué modo se juega y cada `EventKind` sabe a cuál
 pertenece. El PR de Hyper Sports (3/11/2026) lleva el modo también al online: quien crea la sala elige el
 juego y el relay lo reparte; exige actualizar el servidor de la VM al fusionarlo (ver

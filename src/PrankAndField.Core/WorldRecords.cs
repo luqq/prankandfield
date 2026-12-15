@@ -78,6 +78,7 @@ public sealed class WorldRecords
         [new(58, "EEE"), new(56, "FFF"), new(55, "GGG")],           // archery (points, six arrows)
         [new(17.89, "EEE"), new(17.57, "FFF"), new(17.44, "GGG")],  // triple jump (de Oliveira 1975)
         [new(205, "EEE"), new(200, "FFF"), new(195, "GGG")],     // weightlifting (kg; round 4 starts at 200, +5 per good lift)
+        [new(6.10, "EEE"), new(6.05, "FFF"), new(6.00, "GGG")],     // pole vault (a perfect plant and release clear 6.10)
     ];
 
     // ---- persistence ---------------------------------------------------------------------

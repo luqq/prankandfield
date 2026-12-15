@@ -515,12 +515,12 @@ public class ArcheryTests
         Assert.True(down.Value.Height < calm - 0.15, $"down {down.Value.Height} calm {calm}");
     }
 
-    /// <summary>Holds the button 20 ticks, releases, and returns the launch angle and the height at which the arrow reaches the target.</summary>
+    /// <summary>Holds the button 15 ticks, releases, and returns the launch angle and the height at which the arrow reaches the target.</summary>
     private static (double Angle, double Height) ShootFlat(ArcherySimulation sim)
     {
         var e = new ButtonEdges();
         var none = new ButtonEdges();
-        for (int i = 0; i < 20; i++)
+        for (int i = 0; i < 15; i++)
         {
             e.Update(new InputFrame(Action: true));
             sim.Tick(Game.TickSeconds, e, none);
@@ -536,7 +536,8 @@ public class ArcheryTests
 
     private static double Calm(double angleDeg)
     {
-        double rad = angleDeg * Math.PI / 180.0, x = Rules.ArcheryTargetX, v = Rules.ArrowSpeed;
+        // angleDeg is the elevation on screen; the bow is tilted ArcheryLaunchAngle(elevation)
+        double rad = Rules.ArcheryLaunchAngle(angleDeg) * Math.PI / 180.0, x = Rules.ArcheryTargetX, v = Rules.ArrowSpeed;
         return Rules.ArcheryBowHeight + x * Math.Tan(rad) - Ballistics.G * x * x / (2 * v * v * Math.Cos(rad) * Math.Cos(rad));
     }
 
@@ -663,7 +664,12 @@ public class WeightliftingTests
     {
         var sim = New();
         var bot = new Bot(0, 11);
-        SimulationRunner.RunUntilFinished(sim, s => (bot.NextForSimulation(s) with { Action = false }, InputFrame.None));
+        SimulationRunner.RunUntilFinished(sim, s =>
+        {
+            var f = bot.NextForSimulation(s);
+            if (sim.State == LiftState.Jerk) f = f with { Action = false };
+            return (f, InputFrame.None);
+        });
         Assert.All(sim.AttemptsFor(0), t => Assert.True(t.Foul));
         Assert.Null(sim.MarkFor(0));
         Assert.Equal(0, sim.Lights);
@@ -681,18 +687,17 @@ public class WeightliftingTests
     }
 
     [Fact]
-    public void LettingTheBarTiltDropsIt()
+    public void EasingOffDuringTheJerkDropsTheBar()
     {
         var sim = New();
         var bot = new Bot(0, 11);
         SimulationRunner.RunUntilFinished(sim, s =>
         {
             var f = bot.NextForSimulation(s);
-            if (sim.State == LiftState.Hold) f = InputFrame.None; // no balance corrections
+            if (sim.State == LiftState.Hold) f = InputFrame.None; // the arcade has no balancing: stop hammering and the bar falls
             return (f, InputFrame.None);
         });
-        // with drift and no corrections most lifts drop; at least one must have dropped from the hold
-        Assert.True(sim.AttemptsFor(0).Any(a => a.Foul), "no lift dropped");
+        Assert.All(sim.AttemptsFor(0), a => Assert.True(a.Foul));
     }
 
     [Fact]
@@ -843,7 +848,7 @@ public class HyperSportsGameTests
         Assert.Equal(GameMode.HyperSports, game.Mode);
         Assert.Equal(EventKind.Swimming100m, game.PracticeEvent);
         Press(game, new InputFrame(Up: true));
-        Assert.Equal(EventKind.Weightlifting, game.PracticeEvent);
+        Assert.Equal(EventKind.PoleVault, game.PracticeEvent);
         Press(game, new InputFrame(Down: true));
         Press(game, new InputFrame(Down: true));
         Press(game, new InputFrame(Down: true));
@@ -886,13 +891,15 @@ public class HyperSportsGameTests
     [Fact]
     public void EventKindsKnowTheirModeUnitAndOrder()
     {
-        Assert.Equal(12, EventKindExtensions.All.Length);
-        Assert.Equal(6, GameMode.HyperSports.Events().Length);
+        Assert.Equal(13, EventKindExtensions.All.Length);
+        Assert.Equal(7, GameMode.HyperSports.Events().Length);
         Assert.All(GameMode.HyperSports.Events(), k => Assert.Equal(GameMode.HyperSports, k.Mode()));
         Assert.All(EventKindExtensions.InOrder, k => Assert.Equal(GameMode.TrackAndField, k.Mode()));
-        Assert.Equal(EventKind.Swimming100m, EventKind.Weightlifting.Next());
+        Assert.Equal(EventKind.PoleVault, EventKind.Weightlifting.Next());
+        Assert.Equal(EventKind.Swimming100m, EventKind.PoleVault.Next());
         Assert.Equal(EventKind.Dash100m, EventKind.HighJump.Next());
-        Assert.True(EventKind.Weightlifting.IsLastOfGame());
+        Assert.True(EventKind.PoleVault.IsLastOfGame());
+        Assert.False(EventKind.Weightlifting.IsLastOfGame());
         Assert.False(EventKind.HighJump.IsLastOfGame() == false);
         Assert.True(EventKind.Swimming100m.IsTimed());
         Assert.True(EventKind.Swimming100m.IsSimultaneous());

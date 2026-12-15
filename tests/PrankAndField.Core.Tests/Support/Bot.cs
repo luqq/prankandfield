@@ -42,6 +42,15 @@ public sealed class Bot
     public int HammerSpins { get; set; } = 6;
     public double HammerAngle { get; set; } = 45;
 
+    /// <summary>Pole vault: metres past the centre of the box at which the bot aims the tip (0 is a perfect plant).</summary>
+    public double PoleVaultPlantOffset { get; set; }
+
+    /// <summary>Pole vault: frames after the top (negative: before) at which the bot lets go of the pole.</summary>
+    public int PoleVaultReleaseFrames { get; set; }
+
+    /// <summary>Pole vault: when true the bot taps RUN after letting go for the extra centimetres.</summary>
+    public bool PoleVaultTaps { get; set; }
+
     /// <summary>Javelin: the bot lets go of the button once the dial reaches this angle (above 70 it waits for the auto-throw).</summary>
     public double JavelinAngle { get; set; } = Rules.JavelinBestAngle;
 
@@ -50,6 +59,15 @@ public sealed class Bot
 
     /// <summary>Take-off angle held for every phase of the triple jump.</summary>
     public double TripleJumpAngle { get; set; } = 40;
+
+    /// <summary>When set, the angle at which the bot lets go in the hop, the step and the jump (the launch comes one tick later).</summary>
+    public double[]? TripleJumpAngles { get; set; }
+
+    /// <summary>Weightlifting: the bot keeps loading the bar until it weighs this much, then confirms (0 = lift what is offered).</summary>
+    public double LiftTargetKg { get; set; }
+
+    /// <summary>Weightlifting: press both RUN buttons as the bar hits the floor after a good lift.</summary>
+    public bool LiftBonus { get; set; }
 
     /// <summary>When set, the archer aims this many metres off the centre on purpose (to test misses).</summary>
     public double AimOffset { get; set; }
@@ -61,9 +79,10 @@ public sealed class Bot
     private double AimAngle(ArcherySimulation ar)
     {
         double best = 0, bestErr = double.MaxValue;
-        for (double deg = 0; deg <= Rules.ArcheryMaxAngle; deg += 0.25)
+        for (double deg = 0; deg <= Rules.ArcheryMaxAngle; deg += 0.1)
         {
-            double rad = deg * Math.PI / 180.0;
+            // deg is the elevation on screen; the bow is tilted ArcheryLaunchAngle(deg)
+            double rad = Rules.ArcheryLaunchAngle(deg) * Math.PI / 180.0;
             double flight = ar.TargetX / (Rules.ArrowSpeed * Math.Cos(rad));
             double hold = deg / Rules.ArcheryAngleRate;
             double y = Rules.ArcheryBowHeight + ar.TargetX * Math.Tan(rad) - Ballistics.G * ar.TargetX * ar.TargetX / (2 * Rules.ArrowSpeed * Rules.ArrowSpeed * Math.Cos(rad) * Math.Cos(rad))
@@ -129,7 +148,7 @@ public sealed class Bot
             case LongJumpSimulation lj when lj.CurrentAthlete.PlayerIndex == _player && lj.Phase == AttemptPhase.Active:
                 if (lj.State == JumpState.Approach)
                 {
-                    if (a!.X >= lj.BoardX - TakeoffMargin) { action = true; _holdUntil = sim.Elapsed + 0.40; }
+                    if (a!.X >= lj.BoardX - TakeoffMargin) { action = true; _holdUntil = sim.Elapsed + 0.38; } // lets go at about 42 degrees, the best angle
                     else run = Tap(dt);
                 }
                 else if (lj.State == JumpState.Rising) action = sim.Elapsed < _holdUntil;
@@ -173,6 +192,22 @@ public sealed class Bot
                     if (HighJumpAirTaps) run = Tap(dt);
                 }
                 break;
+            case PoleVaultSimulation pv when pv.CurrentAthlete.PlayerIndex == _player && pv.Phase == AttemptPhase.Active:
+                // one RUN press starts the automatic run-up; hold the button so the tip lands where wanted, let go at the top
+                if (pv.State == PoleVaultState.Ready)
+                {
+                    if (!_pressedRun) { _pressedRun = true; run = true; }
+                }
+                else if (pv.State is PoleVaultState.Approach or PoleVaultState.Planting)
+                {
+                    _pressedRun = false;
+                    double step = Rules.PoleVaultRunSpeed / 100.0 * Game.TickSeconds;
+                    if (pv.State == PoleVaultState.Planting || pv.TipLandingX >= Rules.PoleVaultBoxX + PoleVaultPlantOffset - step / 2) action = true;
+                }
+                else if (pv.State == PoleVaultState.Swing)
+                    action = pv.SwingTime < Rules.PoleVaultTopTime + (PoleVaultReleaseFrames - 0.5) * Game.TickSeconds;
+                else if (pv.State == PoleVaultState.Flight && PoleVaultTaps && pv.Rising) { _pulse = !_pulse; run = _pulse; }
+                break;
             case SkeetSimulation sk when sk.CurrentAthlete.PlayerIndex == _player && sk.Phase == TurnPhase.Active:
                 {
                     // fire the gun whose sight has a clay in it, one press every other tick
@@ -203,7 +238,7 @@ public sealed class Bot
                 if (ar.State == ArcheryState.Aim)
                 {
                     if (_holdUntil < 0) _holdUntil = AimAngle(ar);
-                    action = ar.Angle < _holdUntil - 0.6;
+                    action = ar.Angle < _holdUntil - 0.5; // the arrow leaves one step (1/3 of a degree) after the release
                 }
                 else _holdUntil = -1;
                 break;
@@ -213,18 +248,18 @@ public sealed class Bot
                     if (a!.X >= tj.BoardX - TakeoffMargin) action = true;
                     else run = Tap(dt);
                 }
-                else if (tj.State == TripleJumpState.Rising) action = tj.Angle < TripleJumpAngle;
+                else if (tj.State == TripleJumpState.Rising) action = tj.Angle < (TripleJumpAngles?[tj.JumpPhase] ?? TripleJumpAngle);
                 else if (tj.State == TripleJumpState.Contact) action = true;
                 break;
             case WeightliftingSimulation wl when wl.CurrentAthlete.PlayerIndex == _player && wl.Phase == AttemptPhase.Active:
-                if (wl.State is LiftState.Ready or LiftState.Clean) run = Tap(dt);
-                else if (wl.State == LiftState.Jerk) action = wl.JerkPrompt;
-                else if (wl.State == LiftState.Hold)
+                if (wl.State == LiftState.Select)
                 {
-                    _pulse = !_pulse;
-                    if (wl.Balance > 0.25) return new InputFrame(Run1: _pulse);
-                    if (wl.Balance < -0.25) return new InputFrame(Run2: _pulse);
+                    if (wl.Weight >= LiftTargetKg) action = true;
+                    else return Pulse(new InputFrame(Run1: true));
                 }
+                else if (wl.State is LiftState.Ready or LiftState.Clean or LiftState.Hold) run = Tap(dt);
+                else if (wl.State == LiftState.Jerk) action = wl.JerkPrompt;
+                else if (wl.State == LiftState.Lifted && LiftBonus && wl.BarFall >= 0.9) return new InputFrame(Run1: true, Run2: true);
                 break;
         }
 

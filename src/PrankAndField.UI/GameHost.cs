@@ -269,6 +269,7 @@ public sealed class GameHost
                     snapshot["board"] = tj.BoardX;
                     snapshot["jumpPhase"] = tj.JumpPhase;
                     snapshot["contactLeft"] = Math.Round(tj.ContactLeft, 2);
+                    snapshot["secret"] = tj.SecretFound;
                     break;
                 case Core.Events.WeightliftingSimulation wl:
                     snapshot["phase"] = wl.Phase.ToString();
@@ -277,7 +278,19 @@ public sealed class GameHost
                     snapshot["weight"] = wl.Weight;
                     snapshot["power"] = Math.Round(wl.PowerFraction, 2);
                     snapshot["press"] = wl.JerkPrompt;
-                    snapshot["balance"] = Math.Round(wl.Balance, 2);
+                    snapshot["drive"] = Math.Round(wl.DriveFraction, 2);
+                    snapshot["lights"] = wl.Lights;
+                    break;
+                case Core.Events.PoleVaultSimulation pv:
+                    snapshot["phase"] = pv.Phase.ToString();
+                    snapshot["sub"] = pv.State.ToString();
+                    snapshot["try"] = pv.CurrentTry;
+                    snapshot["bar"] = pv.BarHeight;
+                    snapshot["barFallen"] = pv.BarFallen;
+                    snapshot["box"] = Rules.PoleVaultBoxX;
+                    snapshot["tip"] = Math.Round(pv.TipLandingX, 2);
+                    snapshot["angle"] = Math.Round(pv.PoleAngle, 1);
+                    snapshot["height"] = Math.Round(pv.VaultHeight, 2);
                     break;
             }
         }

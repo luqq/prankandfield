@@ -440,6 +440,7 @@ public sealed class Game
         EventKind.Archery => new ArcherySimulation(round, athletes, rng),
         EventKind.TripleJump => new TripleJumpSimulation(round, athletes, rng),
         EventKind.Weightlifting => new WeightliftingSimulation(round, athletes, rng),
+        EventKind.PoleVault => new PoleVaultSimulation(round, athletes, rng),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
