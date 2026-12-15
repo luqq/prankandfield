@@ -448,7 +448,7 @@ function installInput() {
     if (m2) { state.p2 = down ? (state.p2 | m2) : (state.p2 & ~m2); if (down) state.latch2 |= m2; handled = true; }
     if (down && !e.repeat) trackKonami(e.code);
     if (handled) {
-      if (down && !e.repeat) state.audio.unlock();
+      if (down && !e.repeat) { state.audio.unlock(); state.audio.primeSpeech(); }
       if (PREVENT.has(e.code)) e.preventDefault();
     }
   };
@@ -469,6 +469,9 @@ function installInput() {
     listen(btn, "contextmenu", (e) => e.preventDefault());
   }
   listen(state.canvas, "pointerdown", () => { state.audio.unlock(); state.canvas.focus(); });
+  // iOS: audio and speech only unlock on a real user gesture (touch release / click), not on pointerdown.
+  const gesture = () => { state.audio.unlock(); state.audio.primeSpeech(); };
+  for (const type of ["pointerup", "touchend", "click"]) listen(state.root, type, gesture);
 }
 
 function gamepadMask(index) {
@@ -558,6 +561,26 @@ class AudioEngine {
       if (this.pendingSong) { const p = this.pendingSong; this.pendingSong = null; this.playSong(p.id, p.loop); }
     }
     if (this.ctx.state === "suspended") this.ctx.resume();
+  }
+
+  /**
+   * iOS WebKit only lets speechSynthesis talk once speak() has run inside a user gesture, and the
+   * announcer is driven by the game loop, never by one. Speaking an empty utterance from a
+   * release / click / key handler opens the gate for the rest of the page's life. (A touch
+   * pointerdown does not count as a gesture there, hence the separate hook.)
+   */
+  primeSpeech() {
+    if (this.speechPrimed || !("speechSynthesis" in window)) return;
+    this.speechPrimed = true;
+    try {
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending) return; // already talking: nothing to unlock
+      const u = new SpeechSynthesisUtterance("");
+      u.volume = 0;
+      synth.speak(u);
+    } catch (err) {
+      console.warn("[paf] speech unlock failed", err);
+    }
   }
 
   setCatalog(catalog) { this.catalog = catalog || { songs: [] }; }
@@ -906,7 +929,9 @@ class AudioEngine {
     if (this.muted || !text || !("speechSynthesis" in window)) return;
     try {
       const synth = window.speechSynthesis;
-      if (urgent) synth.cancel();
+      // Safari drops an utterance queued right after a cancel() that had nothing to cancel.
+      if (urgent && (synth.speaking || synth.pending)) synth.cancel();
+      if (synth.paused) synth.resume();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = this.voices.lang || "en-US";
       u.pitch = 1.15;
