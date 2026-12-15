@@ -258,14 +258,17 @@ public abstract class RaceSimulation : EventSimulation
 
     protected virtual void OnAthleteFinished(Athlete a) { }
 
+    /// <summary>Points paid to the humans of a dead heat (1000 on the track, more in the pool).</summary>
+    protected virtual int TieBonusPoints => Rules.TieBonus;
+
     protected virtual void OnRaceFinished()
     {
         var finishers = Athletes.Where(a => !a.Disqualified).ToList();
         if (finishers.Count == 2 && Math.Abs(finishers[0].FinishTime - finishers[1].FinishTime) < 0.005)
         {
             // Dead heat: the arcade paid 1000 points for identical times.
-            foreach (var a in finishers.Where(x => !x.IsCpu)) BonusPoints[a.PlayerIndex] += Rules.TieBonus;
-            ShowBanner(BannerKind.Bonus, Rules.TieBonus, 0, 2.5);
+            foreach (var a in finishers.Where(x => !x.IsCpu)) BonusPoints[a.PlayerIndex] += TieBonusPoints;
+            ShowBanner(BannerKind.Bonus, TieBonusPoints, 0, 2.5);
             Cue(AudioCue.SfxBonus);
         }
         Cue(AudioCue.SfxCrowd);

@@ -387,12 +387,13 @@ public static class EventRenderers
         var loc = game.Localizer;
         var a = sk.CurrentAthlete;
         double ground = Layout.FieldTop + 82;
-        Stadium.DrawSkeetRange(dl, ground, sk.TargetInSight(0), sk.TargetInSight(1));
+        Stadium.DrawSkeetRange(dl, ground, sk.TargetInSight(0), sk.TargetInSight(1), sk.SightRadius);
         dl.PushClip(0, Layout.FieldTop, Screen.Width, Layout.FieldBottom - Layout.FieldTop);
         foreach (var t in sk.Targets)
         {
             if (t.Hit || t.Gone) continue;
-            Stadium.DrawClay(dl, t.X * Layout.PxPerMeterX, ground - t.Y * Layout.SkeetPxPerMeterY, t.Golden);
+            if (t.BonusBird) Stadium.DrawBonusBird(dl, t.X * Layout.PxPerMeterX, ground - t.Y * Layout.SkeetPxPerMeterY, t.Side == 0 ? 1 : -1, time);
+            else Stadium.DrawClay(dl, t.X * Layout.PxPerMeterX, ground - t.Y * Layout.SkeetPxPerMeterY, t.Golden);
         }
         // the shooter faces the sight of the last gun fired; the gun points at that sight
         double ax = a.X * Layout.PxPerMeterX;
@@ -465,6 +466,20 @@ public static class EventRenderers
 
     // ------------------------------------------------------------------ archery
 
+    /// <summary>The archer's elevation with one decimal ("5.0°" is the ideal): green around it, yellow elsewhere.</summary>
+    private static void DrawElevationBox(DrawList dl, double cx, double y, double elevation)
+    {
+        const double w = 34, h = 11;
+        bool ideal = Math.Abs(elevation - Rules.ArcheryIdealAngle) <= 1.0;
+        dl.FillRect(cx - w / 2, y, w, h, Palette.Black);
+        dl.FillRect(cx - w / 2, y, w, 1, Palette.HudCyan);
+        dl.FillRect(cx - w / 2, y + h - 1, w, 1, Palette.HudCyan);
+        dl.FillRect(cx - w / 2, y, 1, h, Palette.HudCyan);
+        dl.FillRect(cx + w / 2 - 1, y, 1, h, Palette.HudCyan);
+        string text = elevation.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "°";
+        PixelFont.Draw(dl, cx, y + 2, text, ideal ? Palette.HudGreen : Palette.HudYellow, 1, TextAlign.Center);
+    }
+
     private static void DrawArchery(DrawList dl, Game game, ArcherySimulation ar, double time)
     {
         var loc = game.Localizer;
@@ -483,7 +498,7 @@ public static class EventRenderers
         // the bow in the near hand, tilted by the aim angle
         var hand = AthleteSprite.NearHand(pose);
         var grip = new Vec2(shooterX + hand.X, ground - hand.Y);
-        double bowAngle = ar.State == ArcheryState.Aim ? -ar.Angle : 0;
+        double bowAngle = ar.State == ArcheryState.Aim ? -ar.BowAngle : 0;
         var up = Vec2.FromAngle(bowAngle - 90);
         var fwd = Vec2.FromAngle(bowAngle);
         var bow = new Vec2[9];
@@ -512,21 +527,24 @@ public static class EventRenderers
         {
             string text = ar.LastPoints > 0 ? ar.LastPoints.ToString() : loc["hud.miss"];
             PixelFont.Draw(dl, targetX, Layout.FieldTop + 18, text, ar.LastPoints >= 9 ? Palette.HudYellow : ar.LastPoints > 0 ? Palette.White : Palette.HudRed, 1.3, TextAlign.Center);
+            // a bullseye: the arcade's "NICE", flashing in the middle of the range
+            if (ar.Nice)
+                Hud.DrawBanner(dl, loc["hud.nice"], (int)(time * 8) % 2 == 0 ? Palette.HudYellow : Palette.White, Layout.FieldTop + 44, 1.3);
         }
         dl.PopClip();
         Stadium.DrawStands(dl, 0, time);
         Stadium.DrawWall(dl, loc, loc[ar.Kind.Key()], game.Round);
         // wind box, top left, as wide as its words (VIENTO is longer than WIND)
-        string windArrow = ar.Wind > 0.05 ? "↑" : ar.Wind < -0.05 ? "↓" : "-";
+        string windArrow = ar.WindLevel > 0 ? "↑" : ar.WindLevel < 0 ? "↓" : "-";
         string windLabel = loc["hud.wind"];
-        string windValue = windArrow + " " + Math.Abs(ar.Wind).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        string windValue = windArrow + " " + Math.Abs(ar.WindLevel); // 0 to 7, like the arcade
         double windW = 3 + PixelFont.Measure(windLabel, 0.7) + 5 + PixelFont.Measure(windValue, 0.7) + 3;
         dl.FillRect(6, Layout.FieldTop + 4, windW, 11, Palette.Black);
         PixelFont.Draw(dl, 9, Layout.FieldTop + 6, windLabel, Palette.HudCyan, 0.7);
         PixelFont.Draw(dl, 6 + windW - 3, Layout.FieldTop + 6, windValue, Palette.White, 0.7, TextAlign.Right);
         Hud.DrawSpeedBar(dl, game, ar.SpeedReadout(a.PlayerIndex), loc.Format("hud.arrow", Math.Min(ar.ArrowIndex + 1, Rules.ArcheryArrows), Rules.ArcheryArrows), Rules.ArcheryArrows * 10 * 20, loc["hud.pts"] + "=", ar.Points.ToString());
         PixelFont.Draw(dl, Screen.Width - 6, Layout.FieldTop + 4, $"{ar.Points} {loc["hud.pts"]}", Palette.White, 1, TextAlign.Right);
-        if (ar.ShowAngle) Hud.DrawAngleBox(dl, shooterX + 30, Layout.FieldBottom - 13, ar.Angle);
+        if (ar.ShowAngle) DrawElevationBox(dl, shooterX + 30, Layout.FieldBottom - 13, ar.Angle);
         DrawTurnBanner(dl, game, ar);
     }
 

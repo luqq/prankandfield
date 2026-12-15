@@ -606,7 +606,7 @@ public static class Stadium
     }
 
     /// <summary>The skeet field: the two trap houses and the two fixed sights the clays fly through.</summary>
-    public static void DrawSkeetRange(DrawList dl, double groundY, bool leftHot, bool rightHot)
+    public static void DrawSkeetRange(DrawList dl, double groundY, bool leftHot, bool rightHot, double sightRadius = Rules.SkeetHitRadius)
     {
         double top = Layout.FieldTop, h = Layout.FieldBottom - Layout.FieldTop;
         dl.PushClip(0, top, Screen.Width, h);
@@ -619,8 +619,8 @@ public static class Stadium
         DrawTrapHouse(dl, Rules.SkeetLeftHouse * Layout.PxPerMeterX, groundY, 11, Rules.SkeetLaunchHeight * Layout.SkeetPxPerMeterY, faceRight: true);
         DrawTrapHouse(dl, Rules.SkeetRightHouse * Layout.PxPerMeterX, groundY, 11, Rules.SkeetLaunchHeight * Layout.SkeetPxPerMeterY + 8, faceRight: false);
         // sights
-        DrawSight(dl, Rules.SkeetLeftSight * Layout.PxPerMeterX, groundY - Rules.SkeetSightHeight * Layout.SkeetPxPerMeterY, leftHot);
-        DrawSight(dl, Rules.SkeetRightSight * Layout.PxPerMeterX, groundY - Rules.SkeetSightHeight * Layout.SkeetPxPerMeterY, rightHot);
+        DrawSight(dl, Rules.SkeetLeftSight * Layout.PxPerMeterX, groundY - Rules.SkeetSightHeight * Layout.SkeetPxPerMeterY, leftHot, sightRadius);
+        DrawSight(dl, Rules.SkeetRightSight * Layout.PxPerMeterX, groundY - Rules.SkeetSightHeight * Layout.SkeetPxPerMeterY, rightHot, sightRadius);
         dl.PopClip();
     }
 
@@ -632,9 +632,10 @@ public static class Stadium
         dl.FillRect(doorX, groundY - h + 2, 2, 3, Palette.Black);
     }
 
-    private static void DrawSight(DrawList dl, double cx, double cy, bool hot)
+    /// <summary>A sight as big as its hit zone: it grows with the shooter's streak.</summary>
+    private static void DrawSight(DrawList dl, double cx, double cy, bool hot, double radiusM)
     {
-        double r = Rules.SkeetHitRadius * Layout.SkeetPxPerMeterY;
+        double r = radiusM * Layout.SkeetPxPerMeterY;
         var color = hot ? Palette.SightHot : Palette.Sight;
         var ring = new Vec2[17];
         for (int i = 0; i <= 16; i++)
@@ -654,6 +655,16 @@ public static class Stadium
     {
         dl.FillEllipse(sx, sy + 0.6, 3.4, 1.4, golden ? Palette.ClayGold.Darker(0.7) : Palette.ClayDark);
         dl.FillEllipse(sx, sy, 3.2, 1.5, golden ? Palette.ClayGold : Palette.Clay);
+    }
+
+    /// <summary>The bonus bird of a perfect skeet round: a flat white bird flapping across the range.</summary>
+    public static void DrawBonusBird(DrawList dl, double sx, double sy, int dir, double time)
+    {
+        bool up = (int)(time * 8) % 2 == 0;
+        dl.FillEllipse(sx, sy, 3.6, 1.8, Palette.White);
+        dl.FillRect(sx + dir * 3, sy - 1.6, 2, 2, Palette.White);          // head
+        dl.FillRect(sx + dir * 5, sy - 0.8, 1.5, 0.8, Palette.HudYellow);  // beak
+        dl.FillRect(sx - 1.5, up ? sy - 4.5 : sy + 0.5, 3, 4, Palette.LightGrey); // wing
     }
 
     /// <summary>Vault runway, springboard, the long horse and the landing mat. World x in metres from the start.</summary>

@@ -103,8 +103,10 @@ public static class Rules
     public const double MoleZone = 0.03;               // take-off within 3 cm of the board = mole bonus
     public const double AngleRateUp = 110;             // degrees per second while holding
 
+    public const double LongJumpBestAngle = 42;        // the arcade's best take-off angle (the plain parabola would say 45)
+
     public static double LongJumpDistance(double speedMps, double angleDeg) =>
-        Math.Max(0.5, 0.5 * Ballistics.Range(speedMps, angleDeg) + 2.0); // 9 m/s at 45 degrees ~ 6.1 m, 11.8 m/s ~ 9.0 m
+        Math.Max(0.5, 0.5 * Ballistics.Range(speedMps, angleDeg + (45 - LongJumpBestAngle)) + 2.0); // 9 m/s at 42 degrees ~ 6.1 m, 11.8 m/s ~ 9.0 m
 
     // --- Javelin ----------------------------------------------------------------------------
     // The thrower runs up, presses THROW before the line to plant his feet and keeps it held: a dial climbs
@@ -256,6 +258,7 @@ public static class Rules
     public const double SwimChokeFactor = 0.45;        // speed kept when a breath is missed
     public const double SwimChokeLock = 0.5;           // seconds without strokes after choking
     public const double SwimWastedBreathFactor = 0.85; // speed kept when breathing with no prompt
+    public const int SwimTieBonus = 3000;              // a dead heat with the other lane (the arcade's 3000-point surprise)
 
     // --- Skeet shooting ---------------------------------------------------------------------
     // The field is drawn with a fixed camera: x in metres from the left edge, y in metres above the ground.
@@ -271,7 +274,19 @@ public static class Rules
     public const double SkeetLaunchHeight = 1.0;
     public const double SkeetTargetSpeedX = 5.0;       // m/s, towards the far side
     public const double SkeetTargetSpeedY = 5.6;       // m/s upwards at launch: the apex is at the sight
-    public const double SkeetHitRadius = 0.62;         // metres around the sight where a shot connects
+    public const double SkeetHitRadius = 0.62;         // metres around the sight where a shot connects (with no streak)
+    // Hyper Sports: every consecutive hit enlarges the sights and speeds the clays up; a miss resets both.
+    public const int SkeetStreakSteps = 8;             // hits in a row after which the sight and the pace stop growing
+    public const double SkeetSightGrowth = 0.04;       // metres of radius per consecutive hit (0.62 -> 0.94)
+    public const double SkeetSpeedGrowth = 0.05;       // share of pace per consecutive hit (x1 -> x1.4); the bigger sight more than pays for it
+    public const int SkeetPerfectBonus = 3000;         // the bonus bird after twenty hits out of twenty
+    public const double SkeetBonusBirdSpeed = 1.4;
+    public const double SkeetBonusBirdDelay = 0.8;     // seconds after the last clay before the bird leaves
+
+    public static double SkeetSightRadius(int streak) => SkeetHitRadius + SkeetSightGrowth * Math.Clamp(streak, 0, SkeetStreakSteps);
+
+    /// <summary>Pace of a clay released with this streak: it flies the same arc through the sight, only faster.</summary>
+    public static double SkeetClaySpeed(int streak) => 1 + SkeetSpeedGrowth * Math.Clamp(streak, 0, SkeetStreakSteps);
     public const double SkeetFirstLaunch = 1.2;        // seconds before the first target
     public const double SkeetLaunchIntervalStart = 1.7;
     public const double SkeetLaunchIntervalEnd = 1.05;
@@ -330,8 +345,17 @@ public static class Rules
     public const double ArcheryRing = 0.11;            // width of each of the ten rings (10 = centre)
     public const double ArcheryBowHeight = 1.3;        // release height
     public const double ArrowSpeed = 14.0;             // units per second
-    public const double ArcheryAngleRate = 70;         // degrees per second while holding
-    public const double ArcheryMaxAngle = 45;
+    // The elevation on screen is the arcade's: it climbs from 0.0 while the button is held and about 5.0 puts the
+    // arrow on the middle of the target's travel. The bow itself is tilted ArcheryLaunchAngle(elevation) degrees.
+    public const double ArcheryAngleRate = 20;         // degrees of elevation per second while holding (1/3 a frame): 5.0 comes after a quarter of a second
+    public const double ArcheryMaxAngle = 10;          // the arrow leaves by itself up here (over the target)
+    public const double ArcheryIdealAngle = 5.0;       // elevation that hits the centre of the target at mid height with no wind
+    public const double ArcheryLaunchBase = 6;         // degrees of the bow at elevation 0: the arrow falls short
+    public const double ArcheryLaunchPerDegree = 2.2;  // degrees of the bow per degree of elevation
+    public const int ArcheryMaxWind = 7;               // the wind is shown as 0-7 with its direction
+
+    /// <summary>Real launch angle of the arrow for the elevation shown on screen.</summary>
+    public static double ArcheryLaunchAngle(double elevation) => ArcheryLaunchBase + ArcheryLaunchPerDegree * elevation;
     public const double ArcheryWindLift = 0.5;         // metres of lift (or drop) at the target per unit of wind
     public const double ArcheryTimeout = 8.0;          // seconds before an arrow is shot by itself
     public const int ArcheryBullseyeStreak = 3;        // three tens in a row pay a bonus
