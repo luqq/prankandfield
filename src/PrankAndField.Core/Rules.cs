@@ -271,21 +271,21 @@ public static class Rules
     // One RUN press and the vaulter runs by himself at a fixed speed (Hyper Sports, 1984); the skill is
     // in the timing of the board, the push, the twists and the landing.
     public const double VaultBoard = 25.0;             // metres from the start to the springboard
-    public const double VaultRunSpeed = 900;           // cm/s of the automatic run-up (the board zone passes in about 0.14 s)
-    public const double VaultBoardZone = 1.1;          // metres before the board where a take-off is accepted
-    public const double VaultBoardSweetSpot = 0.25;    // best take-off: this far before the board
+    public const double VaultRunSpeed = 650;           // cm/s of the automatic run-up (was 900: the owner found the board too hard to hit; the zone now passes in about 0.34 s)
+    public const double VaultBoardZone = 2.2;          // metres before the board where a take-off is accepted
+    public const double VaultBoardSweetSpot = 0.6;     // best take-off: this far before the board
     public const double VaultHorseStart = 26.2;        // the horse spans 1.6 m past the board
     public const double VaultHorseLength = 1.6;
     public const double VaultHorseHeight = 1.35;
     public const double VaultPreFlight = 0.5;          // seconds from the board to the hands on the horse
     public const double VaultPushEarliest = 0.12;      // seconds on the horse: push window
-    public const double VaultPushLatest = 0.5;
+    public const double VaultPushLatest = 0.65;
     public const double VaultPushBest = 0.3;
-    public const double VaultPushAuto = 0.7;           // no press by then: a weak automatic push
-    public const double VaultMinFlight = 1.0;          // seconds; a strong push adds up to 0.5
-    public const double VaultMinHeight = 1.4;          // metres above the horse; a strong push adds up to 1.2
+    public const double VaultPushAuto = 0.9;           // no press by then: a weak automatic push
+    public const double VaultMinFlight = 1.5;          // seconds; a strong push adds up to 0.5 (was 1.0: too short to twist)
+    public const double VaultMinHeight = 2.0;          // metres above the horse; a strong push adds up to 1.0
     public const int VaultMaxTwists = 4;
-    public const double VaultStickWindow = 0.22;       // seconds before landing where a press "sticks" it
+    public const double VaultStickWindow = 0.3;        // seconds before landing where a press "sticks" it
     public const double VaultBaseScore = 5.0;
     public const double VaultBoardWeight = 1.5;
     public const double VaultPushWeight = 1.5;
@@ -309,13 +309,14 @@ public static class Rules
     // --- Archery ----------------------------------------------------------------------------
     // World units are compressed: the target stands 10 units from the archer (drawn as 30 m).
     public const int ArcheryArrows = 6;
+    public const int ArcheryTries = 3;                 // three rounds of arrows, as in the arcade; the best one is the mark
     public const double ArcheryTargetX = 10.0;
     public const double ArcheryTargetCentre = 1.6;     // the target bobs around this height
     public const double ArcheryTargetSwing = 1.0;      // metres above and below the centre
-    public const double ArcheryTargetSpeed = 1.3;      // radians per second for the first arrow
-    public const double ArcheryTargetSpeedStep = 0.12; // faster for each later arrow
-    public const double ArcheryTargetRadius = 1.1;     // outer edge of the face: ten rings of ArcheryRing
-    public const double ArcheryRing = 0.11;            // width of each of the ten rings (10 = centre)
+    public const double ArcheryTargetSpeed = 1.0;      // radians per second for the first arrow
+    public const double ArcheryTargetSpeedStep = 0.06; // faster for each later arrow
+    public const double ArcheryTargetRadius = 1.3;     // outer edge of the face: ten rings of ArcheryRing
+    public const double ArcheryRing = 0.13;            // width of each of the ten rings (10 = centre)
     public const double ArcheryBowHeight = 1.3;        // release height
     public const double ArrowSpeed = 14.0;             // units per second
     // The elevation on screen is the arcade's: it climbs from 0.0 while the button is held and about 5.0 puts the
@@ -329,7 +330,7 @@ public static class Rules
 
     /// <summary>Real launch angle of the arrow for the elevation shown on screen.</summary>
     public static double ArcheryLaunchAngle(double elevation) => ArcheryLaunchBase + ArcheryLaunchPerDegree * elevation;
-    public const double ArcheryWindLift = 0.5;         // metres of lift (or drop) at the target per unit of wind
+    public const double ArcheryWindLift = 0.4;         // metres of lift (or drop) at the target per unit of wind
     public const double ArcheryTimeout = 8.0;          // seconds before an arrow is shot by itself
     public const int ArcheryBullseyeStreak = 3;        // three tens in a row pay a bonus
 

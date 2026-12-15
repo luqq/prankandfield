@@ -9,8 +9,9 @@ public enum TurnPhase
 }
 
 /// <summary>
-/// Shared turn logic for the scored Hyper Sports events (skeet, archery): every athlete plays one turn, in
-/// order, and the mark is the total scored in that turn. Subclasses implement the turn itself.
+/// Shared turn logic for the scored Hyper Sports events (skeet, archery): every athlete plays <see cref="Tries"/>
+/// turns (one in the skeet, three in the archery), in order, and the mark is the best total. Subclasses
+/// implement the turn itself.
 /// </summary>
 public abstract class TurnEventSimulation : EventSimulation
 {
@@ -18,6 +19,7 @@ public abstract class TurnEventSimulation : EventSimulation
     private int _turnIndex;
     private double _phaseTimer;
     private double _turnTime;
+    private readonly bool[] _forfeit = new bool[2];
 
     protected TurnEventSimulation(EventKind kind, int round, IReadOnlyList<Athlete> athletes, Rng rng)
         : base(kind, round, athletes, rng)
@@ -33,6 +35,19 @@ public abstract class TurnEventSimulation : EventSimulation
     public Athlete CurrentAthlete { get; private set; }
 
     protected abstract double StartX { get; }
+
+    /// <summary>Turns every athlete plays; the best one is the mark.</summary>
+    protected virtual int Tries => 1;
+    public int TriesPerAthlete => Tries;
+
+    /// <summary>1-based number of the turn being played by the current athlete.</summary>
+    public int CurrentTry => Math.Min(_turnIndex / Athletes.Count, Tries - 1) + 1;
+
+    /// <summary>True while the current athlete's turn is being played: the HUD shows its running score, not the best so far.</summary>
+    public bool TurnInProgress => Phase is TurnPhase.Active or TurnPhase.Result;
+
+    /// <summary>Total of the turn that has just ended (shown during <see cref="TurnPhase.Result"/>).</summary>
+    public double LastTurnScore { get; private set; }
 
     /// <summary>Seconds a turn may last before it is closed with the points scored so far (safety net).</summary>
     protected virtual double TurnTimeout => 120;
@@ -73,14 +88,15 @@ public abstract class TurnEventSimulation : EventSimulation
 
     private void NextTurn()
     {
-        _turnIndex++;
-        if (_turnIndex >= Athletes.Count)
+        do _turnIndex++;
+        while (_turnIndex < Athletes.Count * Tries && _forfeit[Athletes[_turnIndex % Athletes.Count].PlayerIndex]);
+        if (_turnIndex >= Athletes.Count * Tries)
         {
             Phase = TurnPhase.Finished;
             IsFinished = true;
             return;
         }
-        CurrentAthlete = Athletes[_turnIndex];
+        CurrentAthlete = Athletes[_turnIndex % Athletes.Count];
         CurrentAthlete.ResetForEvent(StartX);
         Phase = TurnPhase.Announce;
         _phaseTimer = 1.4;
@@ -91,7 +107,9 @@ public abstract class TurnEventSimulation : EventSimulation
     protected void CompleteTurn(double score, double resultSeconds = 2.6)
     {
         double snapped = Rules.Snap(Math.Max(0, score));
-        _scores[CurrentAthlete.PlayerIndex] = snapped;
+        LastTurnScore = snapped;
+        int p = CurrentAthlete.PlayerIndex;
+        if (_scores[p] is not double best || snapped > best) _scores[p] = snapped;
         Phase = TurnPhase.Result;
         _phaseTimer = resultSeconds;
         ShowBanner(BannerKind.Mark, snapped, CurrentAthlete.PlayerIndex, resultSeconds);
@@ -100,6 +118,12 @@ public abstract class TurnEventSimulation : EventSimulation
         CurrentAthlete.Pose = Rules.Qualifies(Kind, Round, snapped) ? Pose.Celebrate : Pose.Idle;
         OnTurnCompleted(CurrentAthlete, snapped);
     }
+
+    /// <summary>
+    /// Gives up the turns the current athlete has left: nobody is at the controls, so the game does not sit
+    /// through them (the turn in progress still ends normally).
+    /// </summary>
+    protected void ForfeitRemainingTries() => _forfeit[CurrentAthlete.PlayerIndex] = true;
 
     protected abstract void BeginTurn(Athlete a);
     protected abstract void TickTurn(double dt, Athlete a, ButtonEdges e);
@@ -115,6 +139,9 @@ public abstract class TurnEventSimulation : EventSimulation
         h.Add(_turnTime);
         h.Add(_scores[0]);
         h.Add(_scores[1]);
+        h.Add(LastTurnScore);
+        h.Add(_forfeit[0]);
+        h.Add(_forfeit[1]);
     }
 
     /// <summary>Pays bonus points without an animal: banner, fanfare and the announcer.</summary>

@@ -228,7 +228,7 @@ public static class Hud
                 double y = y0 + row * rowH;
                 bool current = turn.CurrentAthlete.PlayerIndex == i && turn.Phase != TurnPhase.Finished;
                 PixelFont.Draw(dl, 136, y, loc.Format("hud.player", i + 1), current ? Palette.HudYellow : Palette.White, small);
-                double? total = turn.MarkFor(i) ?? (current && turn.Phase != TurnPhase.Announce ? turn.RunningScore : null);
+                double? total = current && turn.Phase == TurnPhase.Active ? turn.RunningScore : current && turn.Phase == TurnPhase.Result ? turn.LastTurnScore : turn.MarkFor(i);
                 if (total is double m) DrawMark(dl, 170, y - 0.3, turn.Kind, m, loc, Palette.HudCyan, Palette.HudGreen, small);
                 if (current && Math.Sin(time * 8) > 0) PixelFont.Draw(dl, 246, y, "←", Palette.HudRed, small, TextAlign.Right);
                 row++;

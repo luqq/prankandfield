@@ -696,7 +696,7 @@ public static class EventRenderers
         if (sim.Phase == TurnPhase.Announce)
         {
             Hud.DrawBanner(dl, loc.Format("hud.player", sim.CurrentAthlete.PlayerIndex + 1) + " " + sim.CurrentAthlete.Name, Palette.HudCyan, Layout.FieldTop + 30, 1);
-            Hud.DrawBanner(dl, loc["banner.ready"], Palette.HudYellow, Layout.FieldTop + 46, 1.3);
+            Hud.DrawBanner(dl, sim.TriesPerAthlete > 1 ? loc[$"hud.try{sim.CurrentTry}"] : loc["banner.ready"], Palette.HudYellow, Layout.FieldTop + 46, 1.3);
             return;
         }
         DrawFieldBanner(dl, game, sim);

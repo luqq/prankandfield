@@ -686,7 +686,8 @@ public static class Stadium
             dl.FillRect(sx, groundY - 2, 0.8, 5, Palette.LaneLine);
         }
         // springboard: a wedge rising towards the horse
-        dl.FillPolygon(Palette.Springboard, new Vec2(boardX - 18, groundY + 1), new Vec2(boardX + 4, groundY + 1), new Vec2(boardX + 4, groundY - 4), new Vec2(boardX - 14, groundY - 1));
+        double boardLen = Rules.VaultBoardZone * Layout.PxPerMeterX;
+        dl.FillPolygon(Palette.Springboard, new Vec2(boardX - boardLen, groundY + 1), new Vec2(boardX + 4, groundY + 1), new Vec2(boardX + 4, groundY - 5), new Vec2(boardX - boardLen + 4, groundY - 1));
         dl.FillRect(boardX - 2, groundY - 4, 1, 4, Palette.HudRed);
         // landing mat
         dl.FillRect(he + 4, groundY - 4, 120, 10, Palette.MatDark);
