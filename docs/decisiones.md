@@ -36,6 +36,15 @@ Registro de lo que se decidió y por qué, para no volver a discutirlo. Fechas d
 | Calibrado de Hyper Sports | Mínimas y récords ajustados con el bot de los tests (`tests/.../Support/Bot.cs`, 9-16 pulsaciones/s): natación 440 cm/s máx. (11 pulsaciones/s ≈ 24,6 s), triple salto ≈ 2× longitud, potro nota 5 + tabla 1,5 + impulso 1,5 + 0,5 por giro + 0,3 por clavar, pesas +5 kg por levantamiento válido | Que un jugador medio supere la ronda 1 y los récords sean alcanzables pero no triviales |
 | Botones táctiles (3/11) | Orden INICIO · SALTAR/LANZAR · CORRER · CORRER: los dos de correr juntos a la derecha del de saltar, con un hueco mayor entre el de saltar y la pareja | Petición del usuario. Un pulgar salta y el otro alterna la pareja de correr; INICIO, pequeño, queda lejos de la pareja para no pulsarlo sin querer al aporrear |
 
+- **Fondos copiados de los arcades (15/12/2026)**: el usuario pidió que los fondos se parecieran a los
+  originales. Las pruebas de *Track & Field* llevan gradas turquesa llenas de público, muro lila con el nombre
+  en negro y la recta lejana de la pista sobre el césped; las de *Hyper Sports* usan `Stadium.DrawBackdrop`
+  con `StadiumStyle.HyperIndoor` (paneles con banderas y palmeras: potro, halterofilia) o `HyperOutdoor`
+  (cielo, nubes y banderas: triple salto); tiro al plato y tiro con arco no tienen gradas, como en la
+  recreativa. La paleta de césped, tartán, arena y muro sale de capturas del original (Konami: `00DE00`,
+  `DE6847`, `B8B8AB`...). Natación y pértiga conservan su campo. Sigue sin haber degradados ni transparencias;
+  el punteado del césped y del tartán son píxeles opacos. Código en `Stadium.cs` y `Stadium.Arcade.cs`.
+
 ## Historia del online (PRs de `luqq/prankandfield`)
 
 | PR | Fecha | Contenido |

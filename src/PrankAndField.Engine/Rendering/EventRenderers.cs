@@ -442,8 +442,7 @@ public static class EventRenderers
         }
         foreach (var c in sk.Critters) Stadium.DrawCritter(dl, c, c.X * Layout.PxPerMeterX, ground, Layout.SkeetPxPerMeterY);
         dl.PopClip();
-        Stadium.DrawStands(dl, 0, time);
-        Stadium.DrawWall(dl, loc, loc[sk.Kind.Key()], game.Round);
+        Stadium.DrawSkeetSky(dl, loc[sk.Kind.Key()]);
         Hud.DrawSpeedBar(dl, game, sk.SpeedReadout(a.PlayerIndex),
             loc.Format("hud.target", Math.Min(sk.Launched, Rules.SkeetTargets), Rules.SkeetTargets) + "   " + loc.Format("hud.streak", sk.Streak),
             Rules.SkeetTargets * 150, loc["hud.hits"] + "=", sk.Hits.ToString());
@@ -473,8 +472,7 @@ public static class EventRenderers
         else if (v.StickWindowOpen)
             Hud.DrawPrompt(dl, Math.Clamp(ax, 24, Screen.Width - 24), Layout.FieldTop + 6, loc["hud.land"], Palette.HudGreen);
         dl.PopClip();
-        Stadium.DrawStands(dl, camera * Layout.PxPerMeterX, time);
-        Stadium.DrawWall(dl, loc, loc[v.Kind.Key()], game.Round);
+        Stadium.DrawBackdrop(dl, loc, loc[v.Kind.Key()], game.Round, camera * Layout.PxPerMeterX, time, StadiumStyle.HyperIndoor);
         bool flying = v.State is VaultState.PreFlight or VaultState.OnHorse or VaultState.Flight or VaultState.Landed;
         if (flying)
         {
@@ -554,8 +552,7 @@ public static class EventRenderers
                 Hud.DrawBanner(dl, loc["hud.nice"], (int)(time * 8) % 2 == 0 ? Palette.HudYellow : Palette.White, Layout.FieldTop + 44, 1.3);
         }
         dl.PopClip();
-        Stadium.DrawStands(dl, 0, time);
-        Stadium.DrawWall(dl, loc, loc[ar.Kind.Key()], game.Round);
+        Stadium.DrawArcheryTop(dl, loc[ar.Kind.Key()], targetX);
         // wind box, top left, as wide as its words (VIENTO is longer than WIND)
         string windArrow = ar.WindLevel > 0 ? "↑" : ar.WindLevel < 0 ? "↓" : "-";
         string windLabel = loc["hud.wind"];
@@ -590,8 +587,7 @@ public static class EventRenderers
         if (tj.State == TripleJumpState.Contact)
             Hud.DrawPrompt(dl, Math.Clamp(ax, 24, Screen.Width - 24), Layout.FieldTop + 6, loc["hud.press"], Palette.HudYellow, tj.ContactLeft);
         dl.PopClip();
-        Stadium.DrawStands(dl, camera * Layout.PxPerMeterX, time);
-        Stadium.DrawWall(dl, loc, loc[tj.Kind.Key()], game.Round);
+        Stadium.DrawBackdrop(dl, loc, loc[tj.Kind.Key()], game.Round, camera * Layout.PxPerMeterX, time, StadiumStyle.HyperOutdoor);
         string phase = tj.Phase == AttemptPhase.Active && tj.State != TripleJumpState.Approach
             ? loc[tj.JumpPhase switch { 0 => "hud.hop", 1 => "hud.step", _ => "hud.jump" }]
             : string.Empty;
@@ -660,8 +656,7 @@ public static class EventRenderers
         else if (live && wl.State == LiftState.Dropped)
             PixelFont.Draw(dl, ax, Layout.FieldTop + 12, loc["hud.no_lift"], Palette.HudRed, 1.2, TextAlign.Center);
         dl.PopClip();
-        Stadium.DrawStands(dl, 0, time);
-        Stadium.DrawWall(dl, loc, loc[wl.Kind.Key()], game.Round);
+        Stadium.DrawBackdrop(dl, loc, loc[wl.Kind.Key()], game.Round, 0, time, StadiumStyle.HyperIndoor);
         // weight on the bar, top right
         PixelFont.Draw(dl, Screen.Width - 6, Layout.FieldTop + 4, $"{loc["hud.weight"]} {Math.Round(wl.Weight)} {loc["hud.kg"]}", Palette.White, 0.9, TextAlign.Right);
         string? label = wl.State == LiftState.Clean ? $"{(int)Math.Ceiling(wl.CleanTimeLeft)}" : null;
