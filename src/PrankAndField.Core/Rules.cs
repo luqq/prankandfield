@@ -37,8 +37,8 @@ public static class Rules
         [14, 16, 17, 18],             // skeet shooting (hits out of 20)
         [8.50, 9.00, 9.30, 9.60],     // long horse (score out of 10)
         [30, 38, 44, 50],             // archery (points, six arrows of up to 10)
-        [12.50, 13.50, 14.50, 15.50], // triple jump (metres)
-        [150, 170, 185, 200],         // weightlifting (kilograms)
+        [12.00, 14.50, 15.50, 16.00], // triple jump (metres; the arcade asks 12.00, 14.50 and 15.50)
+        [150, 165, 180, 190],         // weightlifting (kilograms; the arcade asks 150, 165 and 180)
         [5.65, 5.80, 5.86, 5.90],     // pole vault (metres)
     ];
 
@@ -353,16 +353,45 @@ public static class Rules
     public const double TripleJumpLateSpeedKept = 0.7; // speed kept when the press comes too late
     public const double TripleJumpLateAngle = 10;
 
+    // As in the arcade the three phases want rising angles: the hop is at its longest near 35 degrees, the
+    // step near 41 and the jump at 45. Hitting the three (within a degree) also calls the hidden visitor.
+    public const double TripleJumpHopAngle = 35;
+    public const double TripleJumpStepAngle = 41;
+    public const double TripleJumpJumpAngle = 45;
+    public const double TripleJumpSecretTolerance = 1.0;
+    public const int TripleJumpSecretPoints = 3000;
+
+    /// <summary>Best take-off angle of a phase (0 = hop, 1 = step, 2 = jump).</summary>
+    public static double TripleJumpBestAngle(int phase) => phase switch
+    {
+        0 => TripleJumpHopAngle,
+        1 => TripleJumpStepAngle,
+        _ => TripleJumpJumpAngle,
+    };
+
+    /// <summary>
+    /// Share of the phase's full range kept at an angle: 1 at the phase's best angle, falling like a sine on
+    /// both sides down to 0 at 0 and 90 degrees (for a best angle of 45 this is exactly sin 2a).
+    /// </summary>
+    public static double TripleJumpAngleFactor(int phase, double angleDeg)
+    {
+        double best = TripleJumpBestAngle(phase);
+        double a = Math.Clamp(angleDeg, 0, 90);
+        double quarter = a <= best ? a / best : 1 + (a - best) / (90 - best);
+        return Math.Sin(quarter * Math.PI / 2);
+    }
+
     /// <summary>Length of one phase (0 = hop, 1 = step, 2 = jump) for a take-off speed and angle.</summary>
     public static double TripleJumpPhaseDistance(int phase, double speedMps, double angleDeg)
     {
-        double r = Ballistics.Range(speedMps, angleDeg);
+        double r = speedMps * speedMps / Ballistics.G * TripleJumpAngleFactor(phase, angleDeg);
         return phase switch
         {
-            // 11 m/s at 40 degrees: hop 6.1 m, step 4.4 m (speed x0.9), jump 5.2 m (x0.81) -> 15.7 m, about twice a long jump
-            0 => Math.Max(0.4, 0.40 * r + 1.2),
-            1 => Math.Max(0.4, 0.35 * r + 1.0),
-            _ => Math.Max(0.4, 0.50 * r + 1.2),
+            // 11 m/s at the best angles: hop 6.7 m, step 5.0 m (speed x0.9), jump 5.8 m (x0.81) -> 17.4 m. The fixed part
+            // of each phase is sized so the arcade standards (12.00, 14.50, 15.50) ask for about 8, 9.5 and 10 taps/s.
+            0 => Math.Max(0.4, 0.40 * r + 1.8),
+            1 => Math.Max(0.4, 0.35 * r + 1.5),
+            _ => Math.Max(0.4, 0.50 * r + 1.8),
         };
     }
 
@@ -374,11 +403,25 @@ public static class Rules
     public const double CleanDecay = 0.25;             // power lost per second
     public const double JerkDelay = 0.15;              // seconds after the clean before the PRESS prompt
     public const double JerkWindow = 0.7;              // seconds to press once prompted
-    public const double HoldSeconds = 2.5;             // seconds overhead before the lights
-    public const double HoldDrift = 0.6;               // random balance drift per second
-    public const double HoldInstability = 1.6;         // the tilt feeds on itself (inverted pendulum), per second
-    public const double HoldNudge = 0.3;               // balance correction per RUN press
-    public const double HoldLimit = 1.0;               // |balance| beyond this drops the bar
+    // The jerk follows the arcade: no balancing, just hammering. JUMP/THROW on the flash gives the bar a first
+    // shove (JerkDriveStart); every RUN press adds the clean's impulse and the weight pulls the drive down all
+    // the time. At JerkDriveTop the arms lock; while the drive stays above JerkOverheadFraction of it the
+    // judges' lights come on one by one, a third of HoldSeconds apart. Drive at zero = the bar falls.
+    // Taps per second just to keep the bar from sinking: 150 kg 5, 165 kg 6.1, 180 kg 7.2, 190 kg 8,
+    // 200 kg 8.7, 220 kg 10.2, 250 kg 12.4.
+    public const double HoldSeconds = 1.8;             // seconds overhead until the third light
+    public const double JerkDriveStart = 0.2;
+    public const double JerkDriveTop = 0.6;
+    public const double JerkOverheadFraction = 0.8;
+    public const double JerkTimeLimit = 8.0;           // seconds from the jerk to the third light before the arms give in
+    public const double WeightMax = 300;               // heaviest bar the lifter can ask for
+    public const double LiftedHoldSeconds = 0.8;       // the good lift is shown before the bar is let go
+    public const double BarFallSeconds = 0.35;         // overhead to the floor
+    public const double BarBonusWindow = 0.15;         // seconds around the bar hitting the floor for the both-RUN bonus
+    public const double BarBonusQuietAfter = 0.3;      // RUN presses later than this into the celebration (outside the window) spoil the bonus
+
+    /// <summary>Drive lost per second during the jerk: 0.45 at 150 kg, one more per 150 kg above that.</summary>
+    public static double JerkDecay(double kg) => 0.45 + Math.Max(0, kg - 150) / 150.0;
 
     /// <summary>Power needed to clean a bar: 1 at 150 kg, growing with the weight.</summary>
     public static double CleanPowerNeeded(double kg) => 1.0 + Math.Max(0, kg - 150) / 150.0;

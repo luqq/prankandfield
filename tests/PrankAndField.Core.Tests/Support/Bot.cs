@@ -53,6 +53,15 @@ public sealed class Bot
     /// <summary>Take-off angle held for every phase of the triple jump.</summary>
     public double TripleJumpAngle { get; set; } = 40;
 
+    /// <summary>When set, the angle at which the bot lets go in the hop, the step and the jump (the launch comes one tick later).</summary>
+    public double[]? TripleJumpAngles { get; set; }
+
+    /// <summary>Weightlifting: the bot keeps loading the bar until it weighs this much, then confirms (0 = lift what is offered).</summary>
+    public double LiftTargetKg { get; set; }
+
+    /// <summary>Weightlifting: press both RUN buttons as the bar hits the floor after a good lift.</summary>
+    public bool LiftBonus { get; set; }
+
     /// <summary>When set, the archer aims this many metres off the centre on purpose (to test misses).</summary>
     public double AimOffset { get; set; }
 
@@ -225,18 +234,18 @@ public sealed class Bot
                     if (a!.X >= tj.BoardX - TakeoffMargin) action = true;
                     else run = Tap(dt);
                 }
-                else if (tj.State == TripleJumpState.Rising) action = tj.Angle < TripleJumpAngle;
+                else if (tj.State == TripleJumpState.Rising) action = tj.Angle < (TripleJumpAngles?[tj.JumpPhase] ?? TripleJumpAngle);
                 else if (tj.State == TripleJumpState.Contact) action = true;
                 break;
             case WeightliftingSimulation wl when wl.CurrentAthlete.PlayerIndex == _player && wl.Phase == AttemptPhase.Active:
-                if (wl.State is LiftState.Ready or LiftState.Clean) run = Tap(dt);
-                else if (wl.State == LiftState.Jerk) action = wl.JerkPrompt;
-                else if (wl.State == LiftState.Hold)
+                if (wl.State == LiftState.Select)
                 {
-                    _pulse = !_pulse;
-                    if (wl.Balance > 0.25) return new InputFrame(Run1: _pulse);
-                    if (wl.Balance < -0.25) return new InputFrame(Run2: _pulse);
+                    if (wl.Weight >= LiftTargetKg) action = true;
+                    else return Pulse(new InputFrame(Run1: true));
                 }
+                else if (wl.State is LiftState.Ready or LiftState.Clean or LiftState.Hold) run = Tap(dt);
+                else if (wl.State == LiftState.Jerk) action = wl.JerkPrompt;
+                else if (wl.State == LiftState.Lifted && LiftBonus && wl.BarFall >= 0.9) return new InputFrame(Run1: true, Run2: true);
                 break;
         }
 

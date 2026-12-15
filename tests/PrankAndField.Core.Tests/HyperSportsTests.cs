@@ -663,7 +663,12 @@ public class WeightliftingTests
     {
         var sim = New();
         var bot = new Bot(0, 11);
-        SimulationRunner.RunUntilFinished(sim, s => (bot.NextForSimulation(s) with { Action = false }, InputFrame.None));
+        SimulationRunner.RunUntilFinished(sim, s =>
+        {
+            var f = bot.NextForSimulation(s);
+            if (sim.State == LiftState.Jerk) f = f with { Action = false };
+            return (f, InputFrame.None);
+        });
         Assert.All(sim.AttemptsFor(0), t => Assert.True(t.Foul));
         Assert.Null(sim.MarkFor(0));
         Assert.Equal(0, sim.Lights);
@@ -681,18 +686,17 @@ public class WeightliftingTests
     }
 
     [Fact]
-    public void LettingTheBarTiltDropsIt()
+    public void EasingOffDuringTheJerkDropsTheBar()
     {
         var sim = New();
         var bot = new Bot(0, 11);
         SimulationRunner.RunUntilFinished(sim, s =>
         {
             var f = bot.NextForSimulation(s);
-            if (sim.State == LiftState.Hold) f = InputFrame.None; // no balance corrections
+            if (sim.State == LiftState.Hold) f = InputFrame.None; // the arcade has no balancing: stop hammering and the bar falls
             return (f, InputFrame.None);
         });
-        // with drift and no corrections most lifts drop; at least one must have dropped from the hold
-        Assert.True(sim.AttemptsFor(0).Any(a => a.Foul), "no lift dropped");
+        Assert.All(sim.AttemptsFor(0), a => Assert.True(a.Foul));
     }
 
     [Fact]
