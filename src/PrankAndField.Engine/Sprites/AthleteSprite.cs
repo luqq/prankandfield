@@ -48,6 +48,9 @@ public static class AthleteSprite
     private const double Upper = 4.4;
     private const double Fore = 4.0;
 
+    /// <summary>Weightlifting: bent over the bar on the floor, knees flexed, arms hanging straight down to it.</summary>
+    public static readonly BodyPose LiftPull = new(50, -80, 46, -76, -35, 0, -39, 0, 55, 3.2);
+
     public static BodyPose PoseFor(Pose pose, double phase, double time)
     {
         switch (pose)

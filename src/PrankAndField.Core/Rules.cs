@@ -448,7 +448,7 @@ public static class Rules
     public const double PoleVaultRiseTime = 0.5;        // seconds from letting go to the top of the flight (over the bar)
     public const double PoleVaultBarStep = 0.05;        // the bar rises this much after every clearance
     public const double PoleVaultHipHeight = 1.1;       // body centre above the feet
-    public const double PoleVaultBodyClearance = 0.25;  // body centre over the bar at the top of a just-good-enough vault
+    public const double PoleVaultBodyClearance = 0.9;   // body centre over the bar at the top of a valid vault (0.25 before: he seemed to go through the bar)
     public const double PoleVaultMatStart = 0.5;        // the landing mat: from here...
     public const double PoleVaultMatEnd = 5.6;          // ...to here
     public const double PoleVaultMatHeight = 0.9;
